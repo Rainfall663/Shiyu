@@ -1,0 +1,24 @@
+{
+  "name": "@shiyu/mini",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "lint": "echo mini lint pending",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm build"
+  },
+  "dependencies": {
+    "@shiyu/ui": "workspace:*",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "@shiyu/api-client": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.18",
+    "@types/react-dom": "18.3.5",
+    "@vitejs/plugin-react": "4.3.4",
+    "vite": "6.1.0"
+  }
+}

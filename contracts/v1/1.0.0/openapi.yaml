@@ -1,0 +1,1214 @@
+openapi: 3.1.0
+info:
+  title: 师遇 V1 API
+  version: 1.0.0
+  description: |
+    V1 统一接口契约。业务接口按 Story 逐步补齐，当前版本先冻结统一响应体和健康检查接口。
+servers:
+  - url: http://localhost:3000
+    description: 本地 Docker 开发环境
+tags:
+  - name: system
+    description: 系统基础接口
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [system]
+      summary: 服务健康检查
+      responses:
+        '200':
+          description: 服务可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '503':
+          description: 服务不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/request-code:
+    post:
+      operationId: requestSmsCode
+      tags: [auth]
+      summary: 申请手机号验证码
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestCodeRequest'
+      responses:
+        '200':
+          description: 验证码已发送
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '429':
+          description: 频控命中
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/register:
+    post:
+      operationId: registerBySms
+      tags: [auth]
+      summary: 手机号验证码注册
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: 注册成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /auth/login:
+    post:
+      operationId: loginBySms
+      tags: [auth]
+      summary: 手机号验证码登录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /auth/refresh:
+    post:
+      operationId: refreshAuthToken
+      tags: [auth]
+      summary: 轮转 Refresh Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token 轮转成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /auth/logout:
+    post:
+      operationId: logoutAuthSession
+      tags: [auth]
+      summary: 注销当前会话
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: 会话已注销
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /auth/deactivate:
+    post:
+      operationId: deactivateAccount
+      tags: [auth]
+      summary: 申请账号注销
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 进入 30 天注销冷却期
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '409':
+          description: 存在未结清需求、分配、试课或押金
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /auth/restore:
+    post:
+      operationId: restoreAccount
+      tags: [auth]
+      summary: 使用手机号验证码恢复注销中的账号
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [phone, code]
+              properties:
+                phone: { type: string, pattern: '^1[3-9]\\d{9}$' }
+                code: { type: string, pattern: '^\\d{6}$' }
+      responses:
+        '200':
+          description: 账号恢复成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /children:
+    get:
+      operationId: listChildren
+      tags: [family]
+      summary: 获取当前家长的孩子档案
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 孩子档案列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    post:
+      operationId: createChild
+      tags: [family]
+      summary: 创建孩子档案
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChildProfileRequest'
+      responses:
+        '201':
+          description: 孩子档案创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /children/{childId}/consents:
+    get:
+      operationId: listGuardianConsents
+      tags: [family]
+      summary: 获取孩子监护授权记录
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: childId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 监护授权记录
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    post:
+      operationId: createGuardianConsent
+      tags: [family]
+      summary: 创建监护人授权
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: childId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GuardianConsentRequest'
+      responses:
+        '201':
+          description: 监护授权创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /children/{childId}/consents/{consentId}/withdraw:
+    post:
+      operationId: withdrawGuardianConsent
+      tags: [family]
+      summary: 撤回孩子监护授权并处理未完成需求
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: childId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: consentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reason: { type: string, minLength: 1, maxLength: 256 }
+      responses:
+        '201':
+          description: 监护授权已撤回
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /requirements/drafts:
+    get:
+      operationId: listRequirementDrafts
+      tags: [requirements]
+      summary: 获取当前家长的需求草稿
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 需求草稿列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    post:
+      operationId: createRequirementDraft
+      tags: [requirements]
+      summary: 创建空授权需求草稿
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequirementDraftRequest'
+      responses:
+        '201':
+          description: 需求草稿创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /requirements/drafts/{draftId}/ai-parse:
+    post:
+      operationId: parseRequirementDraft
+      tags: [requirements]
+      summary: 使用 LLM Mock 解析自然语言需求
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '201':
+          description: 解析结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/AiRequirementParseResponse'
+  /requirements/drafts/{draftId}:
+    patch:
+      operationId: updateRequirementDraft
+      tags: [requirements]
+      summary: 更新需求草稿结构化字段
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequirementDraftFields'
+      responses:
+        '200':
+          description: 需求草稿已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /requirements/drafts/{draftId}/publish:
+    post:
+      operationId: publishRequirementDraft
+      tags: [requirements]
+      summary: 校验并发布需求草稿
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: 需求已发布
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /requirements:
+    get:
+      operationId: listRequirements
+      tags: [requirements]
+      summary: 获取当前家长的全部需求记录
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 需求列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /requirements/{requirementId}/close:
+    post:
+      operationId: closeRequirement
+      tags: [requirements]
+      summary: 关闭未完成需求并清理学生字段
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: requirementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '201':
+          description: 需求已关闭
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /teacher/listing-status:
+    get:
+      operationId: getTeacherListingStatus
+      tags: [teacher]
+      summary: 获取教员上架状态
+      description: |
+        实时汇总账号状态、教员认证状态与简历必填字段，返回教员是否已上架及每一项未上架原因。
+        账号异常、认证未通过或简历必填项不完整时明确列出原因，供教员自查补全。
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 教员上架状态与未上架原因
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TeacherListingStatus'
+        '401':
+          description: 未登录或 Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非教员角色
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/requirements/hall:
+    get:
+      operationId: listTeacherRequirementHall
+      tags: [teacher]
+      summary: 教员浏览需求大厅
+      description: |
+        仅已通过教员认证且资料已上架的教员可访问。只返回状态为“已发布”且区域×科目运营开关开启的需求；
+        关闭、草稿及运营关闭组合的需求不可见。列表仅包含脱敏后的公开需求字段，不返回家长、孩子、监护授权或需求自由文本。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          description: 需求状态筛选，仅支持“已发布”
+          schema: { type: string, enum: [已发布] }
+        - name: subjectCode
+          in: query
+          required: false
+          description: 当前有效字典中的科目编码
+          schema: { type: string, maxLength: 200 }
+        - name: regionCode
+          in: query
+          required: false
+          description: 当前有效字典中的区域编码
+          schema: { type: string, maxLength: 200 }
+        - name: grade
+          in: query
+          required: false
+          description: 年级
+          schema: { type: string, maxLength: 200 }
+        - name: serviceMode
+          in: query
+          required: false
+          description: 服务方式
+          schema: { type: string, enum: [上门, 网络] }
+        - name: listType
+          in: query
+          required: false
+          description: 需求类型
+          schema: { type: string, enum: [频课, 次课] }
+      responses:
+        '200':
+          description: 脱敏后的需求大厅列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/RequirementHallListResponse'
+        '400':
+          description: 筛选参数格式或字典编码无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录或 Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非教员、账号异常、认证未通过或教员未上架；错误码为 FORBIDDEN、ACCOUNT_BANNED 或 TEACHER_NOT_LISTED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /matches/check:
+    post:
+      operationId: checkRequirementMatchEligibility
+      tags: [matching]
+      summary: 校验需求是否允许进入匹配
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [requirementId]
+              properties:
+                requirementId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: 匹配校验通过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /teacher/certification:
+    get:
+      operationId: getTeacherCertification
+      tags: [teacher]
+      summary: 获取教员认证申请状态
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 认证状态
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /teacher/profile/ai-parse:
+    post:
+      operationId: parseTeacherProfile
+      tags: [teacher]
+      summary: 使用 LLM Mock 导入教员简历字段
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '201':
+          description: 简历解析结果
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /teacher/profile/video:
+    post:
+      operationId: uploadTeacherVideoMetadata
+      tags: [teacher]
+      summary: 上传教员展示视频元数据并执行 ASR 降级判定
+      description: |
+        仅登记私有存储对象键和视频元数据，不接收视频二进制内容。
+        服务端校验视频时长不超过 180 秒、大小不超过 100MB、格式为 mp4，再调用现有 Mock ASR。
+        ASR 返回 MANUAL_REVIEW 或调用异常时保存 videoStatus=人工复核、videoAsrSkipped=true；
+        仅 ASR 成功时保存 videoStatus=待审核、videoAsrSkipped=false。
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherVideoUploadRequest'
+      responses:
+        '201':
+          description: 视频元数据已保存；ASR 不可用时转人工复核
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TeacherVideoMetadataResponse'
+        '400':
+          description: 视频对象键、时长、大小、格式或状态字段校验失败
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录或 Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非教员角色
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/profile:
+    get:
+      operationId: getTeacherProfile
+      tags: [teacher]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 教员资料
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    patch:
+      operationId: updateTeacherProfile
+      tags: [teacher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        '200':
+          description: 教员资料已保存
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    post:
+      operationId: submitTeacherCertification
+      tags: [teacher]
+      summary: 提交教员认证材料元数据
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [realName, school, major, degree, idCardHash]
+              properties:
+                realName: { type: string, maxLength: 64 }
+                school: { type: string, maxLength: 64 }
+                major: { type: string, maxLength: 64 }
+                degree: { type: string, maxLength: 64 }
+                idCardHash: { type: string, pattern: '^[0-9a-fA-F]{64}$' }
+                idCardKey: { type: string, maxLength: 512 }
+                studentCardKey: { type: string, maxLength: 512 }
+      responses:
+        '201':
+          description: 认证申请已提交
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /admin/teachers/{userId}/listing-status:
+    get:
+      operationId: getAdminTeacherListingStatus
+      tags: [admin]
+      summary: 获取指定教员上架状态
+      description: 管理员查看任意教员的上架状态与未上架原因；账号不存在或非教员时返回 404。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          description: 教员用户 ID
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 教员上架状态与未上架原因
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TeacherListingStatus'
+        '401':
+          description: 未登录或 Token 无效
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非管理员或账号状态异常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 教员账号不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/login:
+    post:
+      operationId: adminLogin
+      tags: [admin]
+      summary: 管理员口令和 TOTP 登录
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLoginRequest'
+      responses:
+        '200':
+          description: 管理员登录成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /admin/region-subject-rules:
+    get:
+      operationId: listRegionSubjectRules
+      tags: [admin]
+      summary: 获取区域×科目运营开关
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 运营开关列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+    post:
+      operationId: setRegionSubjectRule
+      tags: [admin]
+      summary: 设置区域×科目运营开关
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [regionCode, subjectCode, enabled]
+              properties:
+                regionCode: { type: string }
+                subjectCode: { type: string }
+                enabled: { type: boolean }
+                reason: { type: string, maxLength: 256 }
+      responses:
+        '201':
+          description: 运营开关已更新
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /admin/teacher-certifications:
+    get:
+      operationId: listTeacherCertifications
+      tags: [admin]
+      summary: 获取待审教员认证申请
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 待审认证列表
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /admin/teacher-certifications/{certificationId}/review:
+    post:
+      operationId: reviewTeacherCertification
+      tags: [admin]
+      summary: 审核教员认证申请
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: certificationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties:
+                decision: { type: string, enum: [通过, 拒绝] }
+                reason: { type: string, maxLength: 512 }
+      responses:
+        '201':
+          description: 认证审核完成
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /admin/orgs/{orgId}/grants:
+    post:
+      operationId: createAdminGrant
+      tags: [admin]
+      summary: 主管理员创建副管理员授权
+      parameters:
+        - name: orgId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminGrantRequest'
+      responses:
+        '200':
+          description: 授权创建成功
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '403':
+          description: 非主管理员或越权
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/orgs/{orgId}/grants/{grantId}:
+    delete:
+      operationId: revokeAdminGrant
+      tags: [admin]
+      summary: 主管理员撤销副管理员授权
+      parameters:
+        - name: orgId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: grantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SensitiveReauthRequest'
+      responses:
+        '200':
+          description: 授权已撤销
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+  /admin/orgs/{orgId}/permission-check:
+    post:
+      operationId: checkDeputyAdminPermission
+      tags: [admin]
+      summary: 校验副管理员权限和数据范围
+      parameters:
+        - name: orgId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [permission, scope]
+              properties:
+                permission:
+                  type: string
+                  enum: [ORG_REQUIREMENT_CREATE, ORG_REQUIREMENT_EDIT, ORG_BATCH_IMPORT, ORG_AI_PARSE, ORG_REVIEW_QUEUE, ORG_ORDER_VIEW, ORG_EXPORT]
+                scope:
+                  type: object
+      responses:
+        '200':
+          description: 权限允许
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuccessResponse'
+        '403':
+          description: 权限或数据范围不允许
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    RequestCodeRequest:
+      type: object
+      required: [phone]
+      properties:
+        phone:
+          type: string
+          pattern: '^1[3-9]\\d{9}$'
+    AuthRequest:
+      type: object
+      required: [phone, code, role, consent]
+      properties:
+        phone:
+          type: string
+          pattern: '^1[3-9]\\d{9}$'
+        code:
+          type: string
+          pattern: '^\\d{6}$'
+        role:
+          type: string
+          enum: [家长, 教员]
+        consent:
+          type: object
+          required: [userAgreement, privacyPolicy, disclaimer]
+          properties:
+            userAgreement: { type: boolean, const: true }
+            privacyPolicy: { type: boolean, const: true }
+            disclaimer: { type: boolean, const: true }
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+          minLength: 1
+    AdminLoginRequest:
+      type: object
+      required: [login, password, totpCode]
+      properties:
+        login: { type: string, minLength: 1 }
+        password: { type: string, minLength: 12 }
+        totpCode: { type: string, pattern: '^\\d{6}$' }
+    AdminGrantRequest:
+      type: object
+      required: [adminUserId, permissions, dataScope]
+      properties:
+        adminUserId: { type: string, format: uuid }
+        permissions:
+          type: array
+          items:
+            type: string
+            enum: [ORG_REQUIREMENT_CREATE, ORG_REQUIREMENT_EDIT, ORG_BATCH_IMPORT, ORG_AI_PARSE, ORG_REVIEW_QUEUE, ORG_ORDER_VIEW, ORG_EXPORT]
+        dataScope:
+          type: object
+          required: [regionCodes, requirementIds, batchIds, allowAllOrgData]
+          properties:
+            regionCodes: { type: array, items: { type: string } }
+            requirementIds: { type: array, items: { type: string, format: uuid } }
+            batchIds: { type: array, items: { type: string } }
+            allowAllOrgData: { type: boolean }
+        reason: { type: string }
+        totpCode: { type: string, pattern: '^\\d{6}$', description: 高敏操作重新验证验证码，可在登录后的 10 分钟内省略 }
+    SensitiveReauthRequest:
+      type: object
+      properties:
+        totpCode: { type: string, pattern: '^\\d{6}$', description: 高敏操作重新验证验证码 }
+    ChildProfileRequest:
+      type: object
+      required: [displayName, ageScope]
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 64 }
+        ageScope: { type: string, enum: [成年人, 未成年人, 未确认] }
+    GuardianConsentRequest:
+      type: object
+      required: [textVersion, consentScope]
+      properties:
+        textVersion: { type: string, minLength: 1, maxLength: 32 }
+        consentScope: { type: object }
+    RequirementDraftRequest:
+      type: object
+      required: [childProfileId, guardianConsentId, learnerAgeScope]
+      properties:
+        childProfileId: { type: string, format: uuid }
+        guardianConsentId: { type: string, format: uuid }
+        learnerAgeScope: { type: string, enum: [成年人, 未成年人, 未确认] }
+    RequirementDraftFields:
+      type: object
+      additionalProperties: false
+      properties:
+        detail: { type: [string, 'null'], maxLength: 200 }
+        subjectCode: { type: [string, 'null'], maxLength: 64 }
+        grade: { type: [string, 'null'], maxLength: 32 }
+        regionCode: { type: [string, 'null'], maxLength: 64 }
+        serviceMode: { type: [string, 'null'], enum: [上门, 网络, null] }
+        listType: { type: [string, 'null'], enum: [频课, 次课, null] }
+        hourlyRate: { type: [integer, 'null'], minimum: 2000, maximum: 50000 }
+        sessionHours: { type: [number, 'null'], enum: [1, 1.5, 2, 2.5, 3, null] }
+        weeklyFreq: { type: [integer, 'null'], minimum: 1, maximum: 7 }
+        totalSessions: { type: [integer, 'null'], minimum: 1 }
+    AiRequirementParseResponse:
+      type: object
+      required: [draftId, mode, status, dictionaryVersions, fields]
+      properties:
+        draftId: { type: string, format: uuid }
+        mode: { type: string, enum: [mock] }
+        status: { type: string, enum: [SUCCEEDED, DEGRADED] }
+        dictionaryVersions:
+          type: object
+          required: [subjectCode, regionCode]
+          properties:
+            subjectCode: { type: string, const: '1.0.0' }
+            regionCode: { type: string, const: '1.0.0' }
+        fields:
+          $ref: '#/components/schemas/RequirementDraftFields'
+    TeacherVideoUploadRequest:
+      type: object
+      required: [videoKey, durationSeconds, sizeBytes, format]
+      properties:
+        videoKey:
+          type: string
+          minLength: 1
+          maxLength: 512
+          pattern: '^[A-Za-z0-9][A-Za-z0-9._/-]*$'
+          description: 私有存储对象键，不能是公网 URL、含空白或包含路径穿越
+        durationSeconds:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 180
+          description: 视频时长（秒），上限 180 秒
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 104857600
+          description: 视频字节数，上限 100MB（104857600 字节）
+        format:
+          type: string
+          const: mp4
+          description: 视频格式，仅支持 mp4
+    TeacherVideoMetadataResponse:
+      type: object
+      required: [videoKey, durationSeconds, sizeBytes, format, videoStatus, videoAsrSkipped, asrStatus, asrText]
+      properties:
+        videoKey:
+          type: string
+          maxLength: 512
+        durationSeconds:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 180
+        sizeBytes:
+          type: integer
+          minimum: 1
+          maximum: 104857600
+        format:
+          type: string
+          const: mp4
+        videoStatus:
+          type: string
+          enum: [人工复核, 待审核]
+          description: ASR 不可用时为人工复核，ASR 成功时为待审核
+        videoAsrSkipped:
+          type: boolean
+          description: 是否跳过机器音频审核并转人工复核
+        asrStatus:
+          type: string
+          enum: [SUCCEEDED, MANUAL_REVIEW]
+        asrText:
+          type: [string, 'null']
+    RequirementHallItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - subjectCode
+        - subjectName
+        - grade
+        - regionCode
+        - regionName
+        - serviceMode
+        - listType
+        - hourlyRate
+        - sessionHours
+        - weeklyFreq
+        - totalSessions
+        - updatedAt
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, const: 已发布 }
+        subjectCode: { type: string }
+        subjectName: { type: string }
+        grade: { type: string }
+        regionCode: { type: string }
+        regionName: { type: string }
+        serviceMode: { type: string, enum: [上门, 网络] }
+        listType: { type: string, enum: [频课, 次课] }
+        hourlyRate: { type: integer, minimum: 2000, maximum: 50000 }
+        sessionHours: { type: number, enum: [1, 1.5, 2, 2.5, 3] }
+        weeklyFreq: { type: integer, minimum: 1, maximum: 7 }
+        totalSessions: { type: integer, minimum: 1 }
+        updatedAt: { type: integer }
+    RequirementHallListResponse:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RequirementHallItem'
+        total:
+          type: integer
+          minimum: 0
+    TeacherListingReason:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [ACCOUNT_STATUS_ABNORMAL, CERTIFICATION_NOT_APPROVED, PROFILE_INCOMPLETE]
+        message:
+          type: string
+        missingFields:
+          type: array
+          items: { type: string }
+    TeacherListingStatus:
+      type: object
+      additionalProperties: false
+      required:
+        - listed
+        - reasons
+        - accountStatus
+        - certificationStatus
+        - missingProfileFields
+        - missingProfileFieldLabels
+      properties:
+        listed: { type: boolean }
+        reasons:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherListingReason'
+        accountStatus: { type: string }
+        certificationStatus: { type: string }
+        missingProfileFields:
+          type: array
+          items: { type: string }
+        missingProfileFieldLabels:
+          type: array
+          items: { type: string }
+    SuccessResponse:
+      type: object
+      required: [code, data, requestId]
+      properties:
+        code:
+          type: string
+          const: OK
+        data:
+          type: object
+        requestId:
+          type: string
+          minLength: 1
+    ErrorResponse:
+      type: object
+      required: [code, message, details, requestId]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+        requestId:
+          type: string
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

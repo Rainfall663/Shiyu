@@ -1,0 +1,7 @@
+{
+  "name": "@shiyu/api-client",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "peerDependencies": { "typescript": ">=5" }
+}

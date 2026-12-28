@@ -1,0 +1,18 @@
+{
+  "name": "shiyu-platform",
+  "private": true,
+  "packageManager": "pnpm@10.0.0",
+  "scripts": {
+    "dev": "pnpm --parallel --filter @shiyu/api --filter @shiyu/mini --filter @shiyu/admin dev",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "contracts:check": "node scripts/validate-contracts.mjs",
+    "fixtures:check": "node scripts/validate-fixtures.mjs",
+    "dictionaries:check": "node scripts/validate-dictionaries.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "24.0.0",
+    "typescript": "7.1.2"
+  }
+}

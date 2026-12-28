@@ -1,0 +1,13 @@
+{
+  "name": "@shiyu/providers",
+  "private": true,
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "echo providers lint pending",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm build && node scripts/test-providers.mjs"
+  },
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts"
+}

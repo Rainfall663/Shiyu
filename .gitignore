@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+coverage/
+.vscode/
+*.log
+
+# Local package-manager state
+.pnpm-store/
+*.tmp
+.tmp-*
+

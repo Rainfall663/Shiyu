@@ -1,0 +1,13 @@
+{
+  "dictionary": "regionCode",
+  "version": "1.0.0",
+  "status": "active",
+  "items": [
+    { "code": "region_tianjin", "name": "天津市", "status": "active", "level": "city", "sortOrder": 10 },
+    { "code": "region_tianjin_nankai", "name": "南开区", "status": "active", "level": "district", "parentCode": "region_tianjin", "sortOrder": 20 }
+  ],
+  "retiredCodes": [
+    "fixture_region_demo",
+    "fixture_region_lingjiang"
+  ]
+}

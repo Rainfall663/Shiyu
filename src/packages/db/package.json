@@ -1,0 +1,26 @@
+{
+  "name": "@shiyu/db",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "echo db lint pending",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm build && node scripts/test-user-repository.mjs --skip-if-no-config && node scripts/test-teacher-video-repository.mjs && node scripts/test-requirement-hall-repository.mjs",
+    "test:integration": "pnpm build && node scripts/test-user-repository.mjs",
+    "anonymize:accounts": "pnpm build && node scripts/anonymize-expired-accounts.mjs",
+    "migrate": "echo SQL Server migration pending",
+    "test:child-consent": "pnpm build && node scripts/test-child-consent-repository.mjs",
+    "test:teacher-video": "pnpm build && node scripts/test-teacher-video-repository.mjs",
+    "test:requirement-hall": "pnpm build && node scripts/test-requirement-hall-repository.mjs"
+  },
+  "dependencies": {
+    "@shiyu/auth": "workspace:*",
+    "mssql": "11.0.1"
+  },
+  "devDependencies": {
+    "@types/mssql": "9.1.7"
+  }
+}

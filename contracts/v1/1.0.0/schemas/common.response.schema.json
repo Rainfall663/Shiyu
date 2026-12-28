@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shiyu.local/contracts/v1/1.0.0/schemas/common.response.schema.json",
+  "title": "SuccessResponse",
+  "type": "object",
+  "required": ["code", "data", "requestId"],
+  "additionalProperties": false,
+  "properties": {
+    "code": { "const": "OK" },
+    "data": { "type": "object" },
+    "requestId": { "type": "string", "minLength": 1 }
+  }
+}

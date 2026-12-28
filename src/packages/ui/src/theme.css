@@ -1,0 +1,23 @@
+:root {
+  color-scheme: light;
+  font-family: Inter, "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #17212b;
+  background: #f5f7f9;
+  --shiyu-ink: #17212b;
+  --shiyu-muted: #6c7a89;
+  --shiyu-border: #e2e8ee;
+  --shiyu-panel: #ffffff;
+  --shiyu-primary: #1c7c80;
+  --shiyu-primary-deep: #155d62;
+  --shiyu-primary-soft: #e7f4f3;
+  --shiyu-warm: #f2b866;
+  --shiyu-danger: #c95c5c;
+  --shiyu-shadow: 0 16px 40px rgba(23, 33, 43, 0.08);
+  --shiyu-radius-lg: 20px;
+  --shiyu-radius-md: 12px;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; background: #f5f7f9; }
+button, input { font: inherit; }
+button { cursor: pointer; }

@@ -1,0 +1,1 @@
+{"name":"@shiyu/shared","private":true,"scripts":{"lint":"echo shared lint pending","typecheck":"echo shared typecheck pending","test":"echo shared test pending"}}

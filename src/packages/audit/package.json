@@ -1,0 +1,13 @@
+{
+  "name": "@shiyu/audit",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "lint": "echo audit lint pending",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "echo audit test pending"
+  }
+}

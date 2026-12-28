@@ -1,0 +1,28 @@
+{
+  "dictionary": "subjectCode",
+  "version": "1.0.0",
+  "status": "active",
+  "items": [
+    { "code": "subject_math", "name": "数学", "status": "active", "sortOrder": 10 },
+    { "code": "subject_chinese", "name": "语文", "status": "active", "sortOrder": 20 },
+    { "code": "subject_english", "name": "英语", "status": "active", "sortOrder": 30 },
+    { "code": "subject_physics", "name": "物理", "status": "active", "sortOrder": 40 },
+    { "code": "subject_chemistry", "name": "化学", "status": "active", "sortOrder": 50 },
+    { "code": "subject_biology", "name": "生物", "status": "active", "sortOrder": 60 },
+    { "code": "subject_history", "name": "历史", "status": "active", "sortOrder": 70 },
+    { "code": "subject_geography", "name": "地理", "status": "active", "sortOrder": 80 },
+    { "code": "subject_politics", "name": "道德与法治", "status": "active", "sortOrder": 90 },
+    { "code": "subject_olympiad_math", "name": "奥数", "status": "active", "sortOrder": 100 },
+    { "code": "subject_programming", "name": "编程", "status": "active", "sortOrder": 110 },
+    { "code": "subject_music", "name": "音乐", "status": "active", "sortOrder": 120 },
+    { "code": "subject_art", "name": "美术", "status": "active", "sortOrder": 130 },
+    { "code": "subject_calligraphy", "name": "书法", "status": "active", "sortOrder": 140 },
+    { "code": "subject_sports", "name": "体育", "status": "active", "sortOrder": 150 }
+  ],
+  "retiredCodes": [
+    "fixture_subject_demo",
+    "fixture_subject_math",
+    "fixture_subject_chinese",
+    "fixture_subject_english"
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "fixtureVersion": "1.0.0",
+  "persisted": false,
+  "purpose": "local-and-automated-test-only",
+  "users": [
+    {
+      "id": "10000000-0000-4000-8000-000000000001",
+      "role": "家长",
+      "name": "测试家长",
+      "phone": "13800000001",
+      "status": "正常"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000002",
+      "role": "教员",
+      "name": "测试教员",
+      "phone": "13800000002",
+      "status": "正常"
+    },
+    {
+      "id": "10000000-0000-4000-8000-000000000003",
+      "role": "管理员",
+      "name": "测试管理员",
+      "phone": "13800000003",
+      "status": "正常",
+      "adminLevel": "主管理员"
+    }
+  ],
+  "childProfiles": [
+    {
+      "id": "20000000-0000-4000-8000-000000000001",
+      "parentId": "10000000-0000-4000-8000-000000000001",
+      "displayName": "测试学生",
+      "ageScope": "未成年人"
+    }
+  ],
+  "guardianConsents": [
+    {
+      "id": "30000000-0000-4000-8000-000000000001",
+      "parentId": "10000000-0000-4000-8000-000000000001",
+      "childProfileId": "20000000-0000-4000-8000-000000000001",
+      "version": "fixture-v1",
+      "status": "有效"
+    }
+  ],
+  "requirements": [
+    {
+      "id": "40000000-0000-4000-8000-000000000001",
+      "parentId": "10000000-0000-4000-8000-000000000001",
+      "childProfileId": "20000000-0000-4000-8000-000000000001",
+      "guardianConsentId": "30000000-0000-4000-8000-000000000001",
+      "sourceType": "家长直发",
+      "subjectCode": "subject_math",
+      "regionCode": "region_tianjin_nankai",
+      "serviceMode": "上门",
+      "hourlyRateFen": 12000,
+      "sessionHours": 2,
+      "status": "已发布"
+    }
+  ],
+  "depositAccounts": [
+    {
+      "id": "50000000-0000-4000-8000-000000000001",
+      "requirementId": "40000000-0000-4000-8000-000000000001",
+      "requiredAmountFen": 12000,
+      "frozenAmountFen": 12000,
+      "status": "已冻结"
+    }
+  ],
+  "trialSessions": [
+    {
+      "id": "60000000-0000-4000-8000-000000000001",
+      "requirementId": "40000000-0000-4000-8000-000000000001",
+      "teacherId": "10000000-0000-4000-8000-000000000002",
+      "status": "试课中·第1小时",
+      "startedByParent": true,
+      "startedByTeacher": true
+    }
+  ],
+  "fundOperations": [
+    {
+      "operationKey": "fixture_deposit_freeze_001",
+      "action": "deposit_freeze",
+      "requirementId": "40000000-0000-4000-8000-000000000001",
+      "amountFen": 12000,
+      "status": "SUCCEEDED",
+      "provider": "mock"
+    }
+  ],
+  "riskSignals": [
+    {
+      "id": "70000000-0000-4000-8000-000000000001",
+      "accountId": "10000000-0000-4000-8000-000000000001",
+      "signal": "RS5",
+      "sourceEvent": "fixture_trial_failure_parent_cancel_001",
+      "reviewStatus": "待人工核查"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+version: 1.0.0
+codes:
+  OK:
+    httpStatus: 200
+    retryable: false
+    description: 操作成功
+  VALIDATION_ERROR:
+    httpStatus: 400
+    retryable: false
+    description: 请求字段校验失败
+  UNAUTHORIZED:
+    httpStatus: 401
+    retryable: false
+    description: 未登录或登录状态无效
+  FORBIDDEN:
+    httpStatus: 403
+    retryable: false
+    description: 无权访问目标资源
+  NOT_FOUND:
+    httpStatus: 404
+    retryable: false
+    description: 目标资源不存在
+  CONFLICT:
+    httpStatus: 409
+    retryable: false
+    description: 资源状态或幂等键冲突
+  RATE_LIMITED:
+    httpStatus: 429
+    retryable: true
+    description: 请求频率超过限制
+  PROVIDER_UNKNOWN:
+    httpStatus: 503
+    retryable: true
+    description: 外部 Provider 结果未知
+  INTERNAL_ERROR:
+    httpStatus: 500
+    retryable: false
+    description: 未分类服务端错误

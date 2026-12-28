@@ -1,0 +1,1 @@
+{"name":"@shiyu/config","private":true,"scripts":{"lint":"echo config lint pending","typecheck":"echo config typecheck pending","test":"echo config test pending"}}

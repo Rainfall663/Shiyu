@@ -1,0 +1,13 @@
+{
+  "event": "fund.provider.callback",
+  "version": "1.0.0",
+  "provider": "mock",
+  "signature": "mock-signature",
+  "payload": {
+    "operationKey": "op_demo_001",
+    "channelTxnId": "txn_demo_001",
+    "status": "SUCCEEDED",
+    "amountFen": 5000,
+    "occurredAt": "2026-12-25T00:00:00Z"
+  }
+}

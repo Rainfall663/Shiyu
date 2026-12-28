@@ -1,0 +1,35 @@
+version: 1.0.0
+roles:
+  - USER
+  - TEACHER
+  - PARENT
+  - ADMIN
+  - SUPER_ADMIN
+  - DEPUTY_ADMIN
+fixedDeputyAdminPermissions:
+  - ORG_REQUIREMENT_CREATE
+  - ORG_REQUIREMENT_EDIT
+  - ORG_BATCH_IMPORT
+  - ORG_AI_PARSE
+  - ORG_REVIEW_QUEUE
+  - ORG_ORDER_VIEW
+  - ORG_EXPORT
+dataScope:
+  type: object
+  required: [regionCodes, requirementIds, batchIds, allowAllOrgData]
+  properties:
+    regionCodes:
+      type: array
+      items:
+        type: string
+    requirementIds:
+      type: array
+      items:
+        type: string
+        format: uuid
+    batchIds:
+      type: array
+      items:
+        type: string
+    allowAllOrgData:
+      type: boolean

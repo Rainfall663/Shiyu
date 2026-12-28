@@ -1,0 +1,14 @@
+version: 1.0.0
+rules:
+  clientRequestId:
+    requiredFor: [POST, PATCH]
+    maxLength: 160
+    scope: account_and_operation
+  fundOperationKey:
+    requiredFor: [fund_collect, deposit_freeze, deposit_refund, compensation, provider_callback]
+    uniqueStorage: fund_operation.operation_key
+    duplicateResult: return_original_result
+  providerCallback:
+    verifySignatureBeforePersist: true
+    duplicateResult: return_idempotent_true
+    unknownResult: pause_settlement_and_reconcile

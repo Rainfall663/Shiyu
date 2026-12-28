@@ -1,0 +1,17 @@
+{
+  "name": "@shiyu/auth",
+  "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "echo auth lint pending",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "pnpm build && node scripts/test-auth.mjs",
+    "test:redis": "pnpm build && node scripts/test-redis.mjs"
+  },
+  "dependencies": {
+    "redis": "4.7.0"
+  }
+}

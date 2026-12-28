@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://shiyu.local/contracts/v1/1.0.0/schemas/error.response.schema.json",
+  "title": "ErrorResponse",
+  "type": "object",
+  "required": ["code", "message", "details", "requestId"],
+  "additionalProperties": false,
+  "properties": {
+    "code": { "type": "string", "minLength": 1 },
+    "message": { "type": "string", "minLength": 1 },
+    "details": {
+      "type": "array",
+      "items": { "type": "object" }
+    },
+    "requestId": { "type": "string", "minLength": 1 }
+  }
+}

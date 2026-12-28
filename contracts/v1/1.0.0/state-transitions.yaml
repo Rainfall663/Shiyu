@@ -1,0 +1,8 @@
+version: 1.0.0
+status: scaffold
+transitions:
+  requirement: []
+  assignment: []
+  trialSession: []
+  settlement: []
+note: 业务状态迁移必须在对应 Story 开始前补齐，服务端不得由客户端直接写入目标状态。
