@@ -5,6 +5,7 @@ import { ApiContextService } from './context.service.js';
 import { isActiveDictionaryCode } from './dictionaries.js';
 import { validateTeacherVideoMetadata } from './teacher-video.js';
 import { loadTeacherListingStatus } from './teacher-listing.js';
+import { calculateInformationFee } from '@shiyu/providers';
 
 @Controller('teacher')
 export class TeachersController {
@@ -62,6 +63,20 @@ export class TeachersController {
   async getProfile(@Headers('authorization') authorization: string | undefined) {
     const claims = this.requireTeacher(authorization);
     return (await this.contextService.get().teacherProfileRepository.get(claims.userId)) ?? { status: '未填写' };
+  }
+
+  @Post('information-fee/quote')
+  async quoteInformationFee(@Body() body: any, @Headers('authorization') authorization: string | undefined) {
+    const claims = this.requireTeacher(authorization);
+    try {
+      const user = await this.contextService.get().auth.findUserById(claims.userId);
+      if (!user) throw new AuthError('UNAUTHORIZED', '账号不存在或已失效');
+      const quote = calculateInformationFee({ demandType: body?.demandType, hourlyRateYuan: Number(body?.hourlyRateYuan), durationHours: Number(body?.durationHours) as 1 | 1.5 | 2 | 2.5 | 3, lessonCount: body?.lessonCount == null ? undefined : Number(body.lessonCount), weeklyFrequency: body?.weeklyFrequency == null ? undefined : Number(body.weeklyFrequency), teacherCreatedAt: user.createdAt, now: body?.now == null ? undefined : Number(body.now), redeemedFirstOrderCount: body?.redeemedFirstOrderCount == null ? 0 : Number(body.redeemedFirstOrderCount), contributionPoints: body?.contributionPoints == null ? 0 : Number(body.contributionPoints) });
+      return { ...quote, faceAmountFen: quote.faceAmountFen.toString(), firstOrderAmountFen: quote.firstOrderAmountFen?.toString() ?? null, contributionAmountFen: quote.contributionAmountFen?.toString() ?? null, payableAmountFen: quote.payableAmountFen.toString() };
+    } catch (error) {
+      if (error instanceof Error && ['HOURLY_RATE_INVALID', 'DURATION_INVALID', 'LESSON_COUNT_INVALID', 'WEEKLY_FREQUENCY_INVALID'].includes(error.message)) throw new AuthError('VALIDATION_ERROR', error.message);
+      throw error;
+    }
   }
 
   @Post('profile/video')

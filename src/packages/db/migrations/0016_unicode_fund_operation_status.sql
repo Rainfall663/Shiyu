@@ -1,0 +1,10 @@
+SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET CONCAT_NULL_YIELDS_NULL ON; SET ARITHABORT ON; SET NUMERIC_ROUNDABORT OFF; SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF EXISTS (SELECT 1 FROM dbo.fund_operation) THROW 51160, N'0016_unicode_fund_operation_status requires an empty fund_operation table', 1;
+IF EXISTS (SELECT 1 FROM sys.default_constraints WHERE name='DF_fund_operation_status' AND parent_object_id=OBJECT_ID(N'dbo.fund_operation')) ALTER TABLE dbo.fund_operation DROP CONSTRAINT DF_fund_operation_status;
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name='CK_fund_operation_status') ALTER TABLE dbo.fund_operation DROP CONSTRAINT CK_fund_operation_status;
+ALTER TABLE dbo.fund_operation ALTER COLUMN status nvarchar(16) NOT NULL;
+ALTER TABLE dbo.fund_operation ADD CONSTRAINT DF_fund_operation_status DEFAULT N'待提交' FOR status;
+ALTER TABLE dbo.fund_operation ADD CONSTRAINT CK_fund_operation_status CHECK (status IN (N'待提交',N'提交中',N'已受理',N'结果未知',N'成功',N'失败'));
+IF NOT EXISTS (SELECT 1 FROM dbo.schema_migrations WHERE migration_id='0016_unicode_fund_operation_status') INSERT INTO dbo.schema_migrations(migration_id,checksum) VALUES('0016_unicode_fund_operation_status','sqlserver-unicode-fund-operation-status-v1');
+COMMIT TRANSACTION;

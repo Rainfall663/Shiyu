@@ -137,6 +137,8 @@ export interface PermissionGrant {
 
 export interface AdminGrantRepository {
   find(adminUserId: string, orgId: string): Promise<PermissionGrant | undefined>;
+  list(orgId: string): Promise<PermissionGrant[]>;
+  getById(grantId: string, orgId: string): Promise<PermissionGrant | undefined>;
   save(grant: PermissionGrant): Promise<void>;
 }
 

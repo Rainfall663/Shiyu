@@ -16,6 +16,14 @@ codes:
     httpStatus: 403
     retryable: false
     description: 无权访问目标资源
+  TEACHER_NOT_LISTED:
+    httpStatus: 403
+    retryable: false
+    description: 教员未认证通过或上架资料不完整，不能执行需上架的操作
+  ACCOUNT_BANNED:
+    httpStatus: 403
+    retryable: false
+    description: 账号状态异常，不能执行需上架的操作
   NOT_FOUND:
     httpStatus: 404
     retryable: false
@@ -24,6 +32,18 @@ codes:
     httpStatus: 409
     retryable: false
     description: 资源状态或幂等键冲突
+  APPLICATION_STATE_CONFLICT:
+    httpStatus: 409
+    retryable: false
+    description: 投递或需求状态不允许当前操作（含被拒后重复投递）
+  QUOTA_EXCEEDED:
+    httpStatus: 409
+    retryable: false
+    description: 投递三限超限（同一需求活跃投递重复、当日投递 10 次上限、该需求活跃候选 20 人已满）
+  IDEMPOTENCY_HIT:
+    httpStatus: 409
+    retryable: false
+    description: 同一账号同一操作的 clientRequestId 被用于不同的请求内容
   RATE_LIMITED:
     httpStatus: 429
     retryable: true
@@ -36,3 +56,17 @@ codes:
     httpStatus: 500
     retryable: false
     description: 未分类服务端错误
+rankingDegradedFlags:
+  description: L4 精排的降级/存档/护栏留痕；不是 HTTP 错误码，写入 MatchRunRankingTask.degradedFlags 或 warnings
+  flags:
+    LLM_TIMEOUT_TEMPLATE: Provider 超过前台等待预算，返回 L1-L3 顺序与模板理由
+    LLM_DEGRADED_RESPONSE: Provider 返回非 SUCCEEDED
+    LLM_CALL_FAILED: Provider 调用抛错
+    LLM_INVALID_PAYLOAD: 结构化结果缺少候选、重复候选或数量不符
+    LLM_INVALID_REASON: 理由为空或超过 30 字
+    LLM_INVALID_RISK_NOTICE: 风险提示超过 60 字或格式非法
+    LLM_PII_REJECTED: 理由或风险提示包含手机号/邮箱等 PII
+    LLM_PROVIDER_UNAVAILABLE: 未配置 LlmProvider
+    LLM_RETRY_EXHAUSTED: 后台重试 2 次后仍失败，保留模板理由
+    SNAPSHOT_CHANGED_ARCHIVED: 输入或候选快照变化，本次结果只存档
+    GUARDRAIL_ROLLBACK: 8 分护栏触发回退并留痕

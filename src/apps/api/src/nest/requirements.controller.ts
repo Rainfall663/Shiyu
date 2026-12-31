@@ -2,6 +2,7 @@ import { Body, Controller, Get, Headers, Param, Patch, Post } from '@nestjs/comm
 import { AuthError } from '@shiyu/auth';
 import { ApiContextService } from './context.service.js';
 import { dictionaryVersions, isActiveDictionaryCode, isRetiredDictionaryCode } from './dictionaries.js';
+import { normalizeTimeSlots } from './matching.pipeline.js';
 
 @Controller('requirements')
 export class RequirementsController {
@@ -48,6 +49,7 @@ export class RequirementsController {
   async updateDraft(@Param('draftId') draftId: string, @Body() body: Record<string, unknown>, @Headers('authorization') authorization: string | undefined) {
     const claims = this.requireParent(authorization);
     const fields = this.pickFields(body);
+    if (fields.timeReq !== undefined) fields.timeReq = normalizeTimeSlots(fields.timeReq);
     this.validateFields(fields);
     try {
       return await this.context.requirementRepository.updateDraft(claims.userId, draftId, fields);
@@ -64,7 +66,7 @@ export class RequirementsController {
     const claims = this.requireParent(authorization);
     const draft = await this.context.requirementRepository.getRequirement(draftId);
     if (!draft || draft.parentId !== claims.userId || draft.status !== '草稿') throw new AuthError('NOT_FOUND', '需求草稿不存在或已不可发布');
-    const required = ['subjectCode', 'grade', 'regionCode', 'serviceMode', 'listType', 'hourlyRate', 'sessionHours', 'weeklyFreq', 'totalSessions'];
+    const required = ['subjectCode', 'grade', 'regionCode', 'serviceMode', 'listType', 'sessionHours', 'weeklyFreq', 'totalSessions'];
     const missing = required.filter((key) => draft[key] === undefined || draft[key] === null || draft[key] === '');
     if (missing.length > 0) throw new AuthError('VALIDATION_ERROR', `发布前仍需补齐字段：${missing.join('、')}`);
     try {
@@ -89,6 +91,33 @@ export class RequirementsController {
     }
   }
 
+  @Get(':requirementId/deposit')
+  async getDeposit(@Param('requirementId') requirementId: string, @Headers('authorization') authorization: string | undefined) {
+    const claims = this.requireParent(authorization);
+    const requirement = await this.context.requirementRepository.getRequirement(requirementId);
+    if (!requirement || requirement.parentId !== claims.userId) throw new AuthError('NOT_FOUND', '需求不存在');
+    const account = await this.context.depositAccounts.getByRequirement(claims.userId, requirementId);
+    if (!account) return { requirementId, requiredAmountFen: requirement.hourlyRate == null ? null : String(Number(requirement.hourlyRate)), account: null };
+    return { requirementId, requiredAmountFen: String(Number(requirement.hourlyRate ?? 0)), account: { ...account, quotaBaseFen: account.quotaBaseFen.toString(), frozenAmountFen: account.frozenAmountFen.toString() } };
+  }
+
+  @Post(':requirementId/deposit/ensure')
+  async ensureDeposit(@Param('requirementId') requirementId: string, @Body() body: any, @Headers('authorization') authorization: string | undefined) {
+    const claims = this.requireParent(authorization);
+    const requirement = await this.context.requirementRepository.getRequirement(requirementId);
+    if (!requirement || requirement.parentId !== claims.userId) throw new AuthError('NOT_FOUND', '需求不存在');
+    if (requirement.hourlyRate == null) throw new AuthError('CONFLICT', '报价单锁价前不能冻结需求押金');
+    const confirmedAmountFen = BigInt(String(body?.confirmedAmountFen ?? '0'));
+    const requiredAmountFen = BigInt(Number(requirement.hourlyRate));
+    try {
+      const result = await this.context.depositAccounts.ensure(claims.userId, requirementId, requiredAmountFen, confirmedAmountFen);
+      return { ...result, deltaFen: result.deltaFen.toString(), account: { ...result.account, quotaBaseFen: result.account.quotaBaseFen.toString(), frozenAmountFen: result.account.frozenAmountFen.toString() } };
+    } catch (error) {
+      if (error instanceof SyntaxError || (error instanceof Error && error.message === 'DEPOSIT_AMOUNT_INVALID')) throw new AuthError('VALIDATION_ERROR', '押金金额必须是非负整数分值');
+      throw error;
+    }
+  }
+
   private requireParent(authorization: string | undefined) {
     const token = authorization?.startsWith('Bearer ') ? authorization.slice(7) : '';
     if (!token) throw new AuthError('UNAUTHORIZED', 'Token 缺失');
@@ -99,7 +128,7 @@ export class RequirementsController {
 
   private pickFields(body: Record<string, unknown>) {
     if (!body || typeof body !== 'object' || Array.isArray(body)) throw new AuthError('VALIDATION_ERROR', '需求字段格式无效');
-    const allowed = ['detail', 'subjectCode', 'grade', 'regionCode', 'serviceMode', 'listType', 'hourlyRate', 'sessionHours', 'weeklyFreq', 'totalSessions'];
+    const allowed = ['detail', 'subjectCode', 'grade', 'regionCode', 'serviceMode', 'listType', 'hourlyRate', 'sessionHours', 'weeklyFreq', 'freqMin', 'freqMax', 'totalSessions', 'timeReq'];
     const unknown = Object.keys(body).filter((key) => !allowed.includes(key));
     if (unknown.length > 0) throw new AuthError('VALIDATION_ERROR', `不支持的需求字段：${unknown.join('、')}`);
     return Object.fromEntries(Object.entries(body).filter(([key, value]) => allowed.includes(key) && value !== undefined));
@@ -124,7 +153,14 @@ export class RequirementsController {
     if (fields.hourlyRate !== undefined && fields.hourlyRate !== null && (!this.isNumber(fields.hourlyRate) || !Number.isInteger(Number(fields.hourlyRate)) || Number(fields.hourlyRate) < 2000 || Number(fields.hourlyRate) > 50000)) throw new AuthError('VALIDATION_ERROR', '预算必须在 20 到 500 元/小时之间');
     if (fields.sessionHours !== undefined && fields.sessionHours !== null && (!this.isNumber(fields.sessionHours) || ![1, 1.5, 2, 2.5, 3].includes(Number(fields.sessionHours)))) throw new AuthError('VALIDATION_ERROR', '课时只能是 1 到 3 小时的规定档位');
     if (fields.weeklyFreq !== undefined && fields.weeklyFreq !== null && (!this.isNumber(fields.weeklyFreq) || !Number.isInteger(Number(fields.weeklyFreq)) || Number(fields.weeklyFreq) < 1 || Number(fields.weeklyFreq) > 7)) throw new AuthError('VALIDATION_ERROR', '每周频次无效');
+    for (const key of ['freqMin', 'freqMax'] as const) {
+      const value = fields[key];
+      if (value !== undefined && value !== null && (!this.isNumber(value) || !Number.isInteger(Number(value)) || Number(value) < 1 || Number(value) > 7)) {
+        throw new AuthError('VALIDATION_ERROR', '频次范围无效');
+      }
+    }
     if (fields.totalSessions !== undefined && fields.totalSessions !== null && (!this.isNumber(fields.totalSessions) || !Number.isInteger(Number(fields.totalSessions)) || Number(fields.totalSessions) < 1)) throw new AuthError('VALIDATION_ERROR', '总课次数无效');
+    if (fields.timeReq !== undefined && fields.timeReq !== null && (!Array.isArray(fields.timeReq) || fields.timeReq.length === 0)) throw new AuthError('VALIDATION_ERROR', '可约时间至少包含一个有效时段');
   }
 
   private parseMockFields(text: string) {

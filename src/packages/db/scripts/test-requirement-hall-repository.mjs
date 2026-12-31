@@ -69,9 +69,10 @@ assert.equal(Object.keys(rows[0]).includes('detail'), false);
 
 const first = pool.queries[0];
 assert.match(first.text, /status = N'已发布'/);
-for (const column of ['subject_code', 'grade', 'region_code', 'service_mode', 'list_type', 'hourly_rate', 'session_hours', 'weekly_freq', 'total_sessions']) {
+for (const column of ['subject_code', 'grade', 'region_code', 'service_mode', 'list_type', 'session_hours', 'weekly_freq', 'total_sessions']) {
   assert.match(first.text, new RegExp(`${column} IS NOT NULL`));
 }
+assert.doesNotMatch(first.text, /hourly_rate IS NOT NULL/);
 assert.doesNotMatch(first.text, /parent_id|child_profile_id|guardian_consent_id|\bdetail\b/);
 assert.doesNotMatch(first.text, /SELECT\s+\*/i);
 assert.match(first.text, /ORDER BY updated_at DESC, id ASC/);
@@ -90,5 +91,10 @@ await repository.listHall();
 const second = pool.queries[1];
 assert.equal(second.inputs.size, 0);
 assert.doesNotMatch(second.text, /subject_code = @subjectCode|region_code = @regionCode|grade = @grade|service_mode = @serviceMode|list_type = @listType/);
+
+// 报价单（hourly_rate 为空）也可进入需求大厅，由教员在投递时报价。
+pool.rows = [{ ...pool.rows[0], hourly_rate: null }];
+const unpriced = await repository.listHall({ subjectCode: 'subject_math' });
+assert.equal(unpriced[0].hourlyRate, null);
 
 console.log('Requirement hall SQL Server repository tests passed');

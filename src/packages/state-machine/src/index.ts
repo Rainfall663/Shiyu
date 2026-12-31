@@ -1,4 +1,4 @@
-export type MachineEntity = 'requirement' | 'assignment' | 'trialSession';
+export type MachineEntity = 'requirement' | 'application' | 'assignment' | 'trialSession' | 'matchRun' | 'ranking';
 export type ActorRole = 'parent' | 'teacher' | 'admin' | 'system';
 
 export const NEW_STATE = '__NEW__' as const;
@@ -75,7 +75,19 @@ const transitionRules: readonly TransitionRule[] = [
   { entity: 'trialSession', from: ['待对方响应'], event: 'counter_confirm_success', to: '已结束·已签约', actors: ['parent', 'teacher', 'system'] },
   { entity: 'trialSession', from: ['待对方响应'], event: 'counter_confirm_failure', to: '已结束·未签约', actors: ['parent', 'teacher', 'system'] },
   { entity: 'trialSession', from: ['待对方响应'], event: 'counter_dispute', to: 'R1', actors: ['parent', 'teacher', 'system'] },
-  { entity: 'trialSession', from: ['待对方响应'], event: 'counter_timeout', to: '已结束·未签约', actors: ['system'] }
+  { entity: 'trialSession', from: ['待对方响应'], event: 'counter_timeout', to: '已结束·未签约', actors: ['system'] },
+
+  { entity: 'matchRun', from: [NEW_STATE], event: 'trigger', to: '运行中', actors: ['admin'] },
+  { entity: 'matchRun', from: ['运行中'], event: 'complete', to: '已完成', actors: ['system'] },
+  { entity: 'matchRun', from: ['运行中'], event: 'fail', to: '失败', actors: ['system', 'admin'] },
+  { entity: 'matchRun', from: ['运行中'], event: 'cancel', to: '已取消', actors: ['admin'] },
+
+  { entity: 'ranking', from: [NEW_STATE], event: 'trigger', to: '运行中', actors: ['admin'] },
+  { entity: 'ranking', from: ['运行中'], event: 'complete', to: '已完成', actors: ['system'] },
+  { entity: 'ranking', from: ['运行中'], event: 'degrade', to: '降级', actors: ['system'] },
+  { entity: 'ranking', from: ['降级'], event: 'retry', to: '运行中', actors: ['system'] },
+  { entity: 'ranking', from: ['降级'], event: 'exhaust', to: '失败', actors: ['system'] },
+  { entity: 'ranking', from: ['运行中', '降级', '已完成', '失败'], event: 'archive', to: '已存档', actors: ['system'] }
 ];
 
 export function resolveTransition(request: TransitionRequest): TransitionResult {

@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { MemoryW1SettlementRepository } from '../dist/nest/context.service.js';
+const sessions = [{ id: 'w1-session-001', state: '待申报', payState: '未付', hourlyRateAnchorFen: 12000n }];
+const repo = new MemoryW1SettlementRepository(sessions);
+const first = await repo.compensate(sessions[0].id, 'admin', 'w1-key-001');
+const retry = await repo.compensate(sessions[0].id, 'admin', 'w1-key-001');
+assert.equal(first.action, 'W1赔付'); assert.equal(retry.createdAt, first.createdAt);
+const lateSessions = [{ id: 'late-session-001', state: '已结束·待支付', payState: '已付', hourlyRateAnchorFen: 12000n }];
+const lateRepo = new MemoryW1SettlementRepository(lateSessions);
+const refund = await lateRepo.lateRefund(lateSessions[0].id, 'admin', 'late-key-001');
+assert.equal(refund.action, '迟到退款');
+console.log('W1 settlement memory tests passed');

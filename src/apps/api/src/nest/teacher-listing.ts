@@ -50,7 +50,7 @@ export interface TeacherListingSource {
   teacherProfileRepository: { get(userId: string): Promise<TeacherListingProfile | null | undefined> };
 }
 
-export type TeacherListingAction = 'browse-hall' | 'apply' | 'recommendation';
+export type TeacherListingAction = 'browse-hall' | 'apply' | 'recommendation' | 'manage-application';
 
 function nonEmptyText(value: unknown): boolean {
   return typeof value === 'string' && value.trim().length > 0;
@@ -135,7 +135,8 @@ export async function loadTeacherListingStatus(
 const ACTION_SUFFIX: Record<TeacherListingAction, string> = {
   'browse-hall': '，不能浏览需求大厅',
   apply: '，不能投递需求',
-  recommendation: '，暂不进入推荐池'
+  recommendation: '，暂不进入推荐池',
+  'manage-application': '，不能管理投递'
 };
 
 /**

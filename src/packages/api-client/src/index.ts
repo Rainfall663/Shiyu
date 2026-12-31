@@ -62,7 +62,7 @@ export interface RequirementHallItem {
   regionName: string;
   serviceMode: string;
   listType: string;
-  hourlyRate: number;
+  hourlyRate: number | null;
   sessionHours: number;
   weeklyFreq: number;
   totalSessions: number;
@@ -86,6 +86,53 @@ export interface TeacherListingStatus {
   certificationStatus: string;
   missingProfileFields: string[];
   missingProfileFieldLabels: string[];
+}
+
+export type ApplicationStatus = '待审' | '通过' | '拒绝' | '已撤回' | '已退出' | '已匹配他人' | '被指派';
+
+export interface TeacherApplicationRequirement {
+  id: string;
+  status: string;
+  subjectCode: string | null;
+  subjectName: string | null;
+  grade: string | null;
+  regionCode: string | null;
+  regionName: string | null;
+  serviceMode: string | null;
+  listType: string | null;
+  hourlyRate: number | null;
+  sessionHours: number | null;
+  weeklyFreq: number | null;
+  totalSessions: number | null;
+}
+
+export interface TeacherApplication {
+  id: string;
+  requirementId: string;
+  teacherId: string;
+  status: ApplicationStatus;
+  quotedRate: number | null;
+  message: string | null;
+  rejectReason: string | null;
+  createdAt: number;
+  updatedAt: number;
+  reviewedAt: number | null;
+  requirement: TeacherApplicationRequirement;
+}
+
+export interface TeacherApplicationListResult {
+  items: TeacherApplication[];
+  total: number;
+}
+export interface AdminTeacherCertification { id: string; userId: string; realName: string; school: string; major: string; degree: string; status: string; createdAt: number; }
+export interface AdminMatchRun { id: string; requirementId: string; status: string; candidateCount?: number; createdAt: number; }
+export interface AdminChannelProfile { id: string; providerCode: string; environment: string; status: string; capabilities: Record<string, boolean>; }
+export interface AdminTrialEvent { id: string; sessionId: string; eventType: string; actorRole: string; fromState?: string | null; toState?: string | null; createdAt: number; }
+
+function createClientRequestId(prefix: string): string {
+  const cryptoObject = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (cryptoObject?.randomUUID) return `${prefix}-${cryptoObject.randomUUID()}`;
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 }
 
 export interface TokenStorage {
@@ -172,6 +219,33 @@ export class ShiyuApiClient {
 
   async getAdminTeacherListingStatus(userId: string): Promise<TeacherListingStatus> {
     return this.request(`/admin/teachers/${userId}/listing-status`, { method: 'GET' }, false);
+  }
+
+  async listTeacherApplications(): Promise<TeacherApplicationListResult> {
+    return this.request('/teacher/applications', { method: 'GET' }, false);
+  }
+
+  async applyToRequirement(requirementId: string, input: { quotedRate?: number | null; message?: string | null; clientRequestId?: string } = {}): Promise<TeacherApplication> {
+    const body = { ...input, clientRequestId: input.clientRequestId ?? createClientRequestId('apply') };
+    return this.request(`/teacher/requirements/${requirementId}/applications`, { method: 'POST', body: JSON.stringify(body) }, false);
+  }
+
+  async withdrawTeacherApplication(applicationId: string, clientRequestId = createClientRequestId('withdraw')): Promise<TeacherApplication> {
+    return this.request(`/teacher/applications/${applicationId}/withdraw`, { method: 'POST', body: JSON.stringify({ clientRequestId }) }, false);
+  }
+  async listAdminTeacherCertifications(): Promise<AdminTeacherCertification[]> { return this.request('/admin/teacher-certifications', { method: 'GET' }, false); }
+  async reviewAdminTeacherCertification(id: string, decision: '通过' | '拒绝', reason = ''): Promise<AdminTeacherCertification> { return this.request(`/admin/teacher-certifications/${id}/review`, { method: 'POST', body: JSON.stringify({ decision, reason }) }, false); }
+  async listAdminMatchRuns(): Promise<AdminMatchRun[]> { return this.request('/admin/matches/runs', { method: 'GET' }, false); }
+  async listAdminChannelProfiles(): Promise<AdminChannelProfile[]> { const result = await this.request<{ items: AdminChannelProfile[] }>('/admin/channel-profiles', { method: 'GET' }, false); return result.items; }
+  async listAdminGrants(orgId: string): Promise<unknown[]> { const result = await this.request<{ items: unknown[] }>(`/admin/orgs/${orgId}/grants`, { method: 'GET' }, false); return result.items; }
+  async listAdminTrialEvents(sessionId: string): Promise<AdminTrialEvent[]> { const result = await this.request<{ items: AdminTrialEvent[] }>(`/assignments/${sessionId}/events`, { method: 'GET' }, false); return result.items; }
+
+  async exitTeacherApplicationCandidate(applicationId: string, clientRequestId = createClientRequestId('exit')): Promise<TeacherApplication> {
+    return this.request(`/teacher/applications/${applicationId}/exit-candidate`, { method: 'POST', body: JSON.stringify({ clientRequestId }) }, false);
+  }
+
+  async reviewTeacherApplication(applicationId: string, decision: '通过' | '拒绝', reason: string | null = null, clientRequestId = createClientRequestId('review')): Promise<TeacherApplication> {
+    return this.request(`/admin/applications/${applicationId}/review`, { method: 'POST', body: JSON.stringify({ clientRequestId, decision, reason }) }, false);
   }
 
   async logout(): Promise<void> {

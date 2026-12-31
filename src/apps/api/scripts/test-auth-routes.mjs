@@ -83,6 +83,16 @@ try {
   assert.equal(grant.status, 200);
   const grantBody = await grant.json();
   assert.equal(grantBody.data.grant.permissions[0], 'ORG_REQUIREMENT_CREATE');
+  const listedGrants = await fetch(`${baseUrl}/admin/orgs/00000000-0000-4000-8000-000000000020/grants`, {
+    headers: { authorization: `Bearer ${adminBody.data.accessToken}` }
+  });
+  assert.equal(listedGrants.status, 200);
+  assert.equal((await listedGrants.json()).data.items.length, 1);
+  const grantDetail = await fetch(`${baseUrl}/admin/orgs/00000000-0000-4000-8000-000000000020/grants/${grantBody.data.grant.id}`, {
+    headers: { authorization: `Bearer ${adminBody.data.accessToken}` }
+  });
+  assert.equal(grantDetail.status, 200);
+  assert.equal((await grantDetail.json()).data.id, grantBody.data.grant.id);
 
   const revoke = await fetch(`${baseUrl}/admin/orgs/00000000-0000-4000-8000-000000000020/grants/${grantBody.data.grant.id}`, {
     method: 'DELETE',
@@ -118,6 +128,10 @@ try {
     headers: { 'content-type': 'application/json', authorization: `Bearer ${deputyBody.data.accessToken}` }
   });
   assert.equal(deniedCheck.status, 403);
+  const deputyGrantList = await fetch(`${baseUrl}/admin/orgs/00000000-0000-4000-8000-000000000020/grants`, {
+    headers: { authorization: `Bearer ${deputyBody.data.accessToken}` }
+  });
+  assert.equal(deputyGrantList.status, 403);
 
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const failedAdminLogin = await fetch(`${baseUrl}/admin/login`, {

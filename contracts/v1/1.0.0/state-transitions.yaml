@@ -1,8 +1,94 @@
 version: 1.0.0
-status: scaffold
+status: partial
 transitions:
   requirement: []
+  application:
+    - from: 待审
+      to: 已撤回
+      by: TEACHER
+      action: withdraw
+      effects: [void_quoted_rate, release_active_unique_index]
+    - from: 通过
+      to: 已退出
+      by: TEACHER
+      action: exit-candidate
+      effects: [void_quoted_rate, no_credit_deduction]
+    - from: 待审
+      to: 通过
+      by: ADMIN
+      action: review-approve
+      effects: [lock_quoted_rate]
+    - from: 待审
+      to: 拒绝
+      by: ADMIN
+      action: review-reject
+      requires: [reject_reason]
+  requirementStatus:
+    - from: 草稿
+      to: 已发布
+      by: PARENT
+      action: publish
+    - from: 草稿
+      to: 已关闭
+      by: PARENT
+      action: close
+    - from: 已发布
+      to: 已关闭
+      by: PARENT
+      action: close
   assignment: []
   trialSession: []
+  matchRun:
+    - from: __NEW__
+      to: 运行中
+      by: ADMIN
+      action: trigger
+      effects: [write_run_snapshot, serialize_by_requirement_input_version]
+    - from: 运行中
+      to: 已完成
+      by: SYSTEM
+      action: complete
+      effects: [write_candidates_snapshot, lock_candidates_from_rewrite]
+    - from: 运行中
+      to: 失败
+      by: [SYSTEM, ADMIN]
+      action: fail
+      effects: [record_failure_snapshot, no_candidate_write]
+    - from: 运行中
+      to: 已取消
+      by: ADMIN
+      action: cancel
+      effects: [record_cancelled_snapshot]
+  ranking:
+    - from: __NEW__
+      to: 运行中
+      by: ADMIN
+      action: trigger
+      effects: [bind_match_run, bind_input_snapshot_hash, bind_candidate_snapshot_hash]
+    - from: 运行中
+      to: 已完成
+      by: SYSTEM
+      action: complete
+      effects: [write_llm_reasons, apply_8_point_guardrail, keep_original_match_candidate_untouched]
+    - from: 运行中
+      to: 降级
+      by: SYSTEM
+      action: degrade
+      effects: [return_l1_l3_order_with_template_reasons, mark_simplified_reason, schedule_background_retry]
+    - from: 降级
+      to: 运行中
+      by: SYSTEM
+      action: retry
+      effects: [increment_retry_count, keep_original_match_run_untouched]
+    - from: 降级
+      to: 失败
+      by: SYSTEM
+      action: exhaust
+      effects: [mark_retry_exhausted, keep_template_reasons]
+    - from: [运行中, 降级, 已完成, 失败]
+      to: 已存档
+      by: SYSTEM
+      action: archive
+      effects: [snapshot_changed_only_archive_not_overwrite_current, move_invalidated_current_to_archive, archive_tasks_converge_to_archived_status, preserve_old_current_results_and_original_l1_l3]
   settlement: []
-note: 业务状态迁移必须在对应 Story 开始前补齐，服务端不得由客户端直接写入目标状态。
+note: 业务状态迁移必须在对应 Story 开始前补齐，服务端不得由客户端直接写入目标状态。S04-02 实现 application 的 待审→已撤回、通过→已退出、待审→通过/拒绝；S04-03 实现 matchRun 的 __NEW__→运行中、运行中→已完成/失败/已取消；S04-04 实现 ranking 的触发、完成、降级、后台重试、重试耗尽和快照变化存档。其余迁移由后续 Story 补齐。

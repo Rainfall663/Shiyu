@@ -33,3 +33,106 @@ dataScope:
         type: string
     allowAllOrgData:
       type: boolean
+application:
+  applyTeacherRequirement:
+    role: TEACHER
+    requiresListedTeacher: true
+    unlistedError:
+      TEACHER_NOT_LISTED: { httpStatus: 403 }
+      ACCOUNT_BANNED: { httpStatus: 403 }
+    dataScope: own
+    preconditions:
+      - requirement.status == 已发布
+      - region_subject_rule.enabled == true（未配置视为启用）
+    errors: [VALIDATION_ERROR, NOT_FOUND, CONFLICT, APPLICATION_STATE_CONFLICT, QUOTA_EXCEEDED, IDEMPOTENCY_HIT]
+  listTeacherApplications:
+    role: TEACHER
+    requiresListedTeacher: true
+    unlistedError:
+      TEACHER_NOT_LISTED: { httpStatus: 403 }
+      ACCOUNT_BANNED: { httpStatus: 403 }
+    dataScope: own
+  withdrawTeacherApplication:
+    role: TEACHER
+    requiresListedTeacher: true
+    unlistedError:
+      TEACHER_NOT_LISTED: { httpStatus: 403 }
+      ACCOUNT_BANNED: { httpStatus: 403 }
+    dataScope: own
+    fromStatus: [待审]
+    toStatus: 已撤回
+    errors: [VALIDATION_ERROR, NOT_FOUND, APPLICATION_STATE_CONFLICT, IDEMPOTENCY_HIT]
+  exitTeacherApplicationCandidate:
+    role: TEACHER
+    requiresListedTeacher: true
+    unlistedError:
+      TEACHER_NOT_LISTED: { httpStatus: 403 }
+      ACCOUNT_BANNED: { httpStatus: 403 }
+    dataScope: own
+    fromStatus: [通过]
+    toStatus: 已退出
+    errors: [VALIDATION_ERROR, NOT_FOUND, APPLICATION_STATE_CONFLICT, IDEMPOTENCY_HIT]
+  reviewTeacherApplication:
+    role: ADMIN
+    dataScope: all
+    fromStatus: [待审]
+    toStatus: [通过, 拒绝]
+    rejectRequiresReason: true
+    errors: [NOT_FOUND, APPLICATION_STATE_CONFLICT, IDEMPOTENCY_HIT, VALIDATION_ERROR]
+matching:
+  triggerMatchRun:
+    role: ADMIN
+    adminLevel: 主管理员
+    permissionCode: MATCH_RUN_TRIGGER
+    dataScope: all
+    preconditions:
+      - requirement.status == 已发布
+      - region_subject_rule.enabled == true（未配置视为启用）
+      - 运行时记录触发时的需求 version；运行期间需求状态或 version 变化则本次运行失败，需重新触发
+    idempotency: clientRequestId 通过 body.clientRequestId 或 X-Client-Request-Id 请求头二选一传入，账号 + 操作范围，24 小时内重放原结果
+    errors: [VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, IDEMPOTENCY_HIT]
+  listMatchRuns:
+    role: ADMIN
+    adminLevel: 主管理员
+    permissionCode: MATCH_RUN_VIEW
+    dataScope: all
+    errors: [VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN]
+  getMatchRun:
+    role: ADMIN
+    adminLevel: 主管理员
+    permissionCode: MATCH_RUN_VIEW
+    dataScope: all
+    errors: [VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND]
+  listMatchRunCandidates:
+    role: ADMIN
+    adminLevel: 主管理员
+    permissionCode: MATCH_RUN_VIEW
+    dataScope: all
+    errors: [VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND]
+  triggerMatchRunRanking:
+    role: ADMIN
+    adminLevel: 主管理员
+    permissionCode: LLM_RANKING_TRIGGER
+    dataScope: all
+    preconditions:
+      - match_run.status == 已完成
+      - match_run 至少存在一个 L1-L3 候选快照
+      - 精排绑定 match_run 与候选快照；不得覆盖原始 match_candidate 行或 param_snapshot 原键
+    idempotency: clientRequestId 通过 body.clientRequestId 或 X-Client-Request-Id 请求头二选一传入，账号 + 操作范围，24 小时内重放原结果
+    audit:
+      action: LLM_RANKING_TRIGGER
+      targetType: match_run
+    errors: [VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, IDEMPOTENCY_HIT]
+  getMatchRunRanking:
+    role: ADMIN
+    adminLevel: 主管理员
+    permissionCode: LLM_RANKING_VIEW
+    dataScope: all
+    errors: [VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND]
+  createAssignment:
+    role: ADMIN
+    adminLevel: 主管理员
+    permissionCode: MATCH_RUN_TRIGGER
+    dataScope: all
+    preconditions: [requirement.status == 已发布, application.status == 通过]
+    errors: [VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT]

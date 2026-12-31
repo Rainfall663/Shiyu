@@ -522,6 +522,289 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /teacher/requirements/{requirementId}/applications:
+    post:
+      operationId: applyTeacherRequirement
+      tags: [teacher]
+      summary: 教员投递已发布需求
+      description: |
+        仅已上架教员可投递。需求必须存在、状态为“已发布”、区域×科目运营开关开启，且通过投递三限：
+        同一需求同一教员活跃投递（待审/通过）最多 1 条、该教员 Asia/Shanghai 自然日投递最多 10 条、该需求活跃候选最多 20 人。
+        投递被拒后不可对同一需求重复投递；待审撤回后释放活跃唯一索引，允许重投。
+        带价单（hourlyRate 非空）不接受 quotedRate；报价单（hourlyRate 为空）必须提供 quotedRate（20–500 元/小时）。
+        clientRequestId 同一账号同一操作重复且载荷一致时返回首次成功结果，载荷不一致返回 409 IDEMPOTENCY_HIT。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: requirementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherApplicationCreateRequest'
+      responses:
+        '201':
+          description: 投递创建成功（待审）或幂等重放返回首次结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TeacherApplication'
+        '400':
+          description: 字段校验失败（含缺少 clientRequestId、报价或自我推荐不合法）；错误码 VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录或 Token 无效；错误码 UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非教员、账号异常、认证未通过或教员未上架；错误码 FORBIDDEN、ACCOUNT_BANNED 或 TEACHER_NOT_LISTED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 需求不存在；错误码 NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: |
+            需求非已发布/曾被拒绝/幂等键冲突（APPLICATION_STATE_CONFLICT、IDEMPOTENCY_HIT），
+            三限超限（QUOTA_EXCEEDED），或区域×科目运营开关关闭（CONFLICT）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/applications:
+    get:
+      operationId: listTeacherApplications
+      tags: [teacher]
+      summary: 教员查询本人投递
+      description: 仅返回当前登录教员自己的投递，按创建时间倒序；包含 7 种投递状态及脱敏后的需求摘要，不返回家长与孩子信息。
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 本人投递列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TeacherApplicationListResponse'
+        '401':
+          description: 未登录或 Token 无效；错误码 UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非教员、账号异常、认证未通过或教员未上架；错误码 FORBIDDEN、ACCOUNT_BANNED 或 TEACHER_NOT_LISTED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/applications/{applicationId}/withdraw:
+    post:
+      operationId: withdrawTeacherApplication
+      tags: [teacher]
+      summary: 教员撤回待审投递
+      description: 仅本人且状态为“待审”的投递可撤回为“已撤回”；撤回后报价立即作废（quotedRate 置空）并释放活跃唯一索引，允许重新投递。需求关闭或区域×科目开关关闭不影响主动撤回。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherApplicationActionRequest'
+      responses:
+        '201':
+          description: 撤回成功（返回已撤回记录）或幂等重放返回首次结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TeacherApplication'
+        '400':
+          description: 参数校验失败；错误码 VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录或 Token 无效；错误码 UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非教员、账号异常、认证未通过或教员未上架；错误码 FORBIDDEN、ACCOUNT_BANNED 或 TEACHER_NOT_LISTED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 投递不存在或不属于当前教员；错误码 NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 非待审状态（APPLICATION_STATE_CONFLICT）或幂等键冲突（IDEMPOTENCY_HIT）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /teacher/applications/{applicationId}/exit-candidate:
+    post:
+      operationId: exitTeacherApplicationCandidate
+      tags: [teacher]
+      summary: 教员退出候选中投递
+      description: 仅本人且状态为“通过”（候选中）的投递可退出为“已退出”；退出候选不扣信用，报价立即作废（quotedRate 置空）并释放活跃唯一索引。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherApplicationActionRequest'
+      responses:
+        '201':
+          description: 退出候选成功（返回已退出记录）或幂等重放返回首次结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TeacherApplication'
+        '400':
+          description: 参数校验失败；错误码 VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录或 Token 无效；错误码 UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非教员、账号异常、认证未通过或教员未上架；错误码 FORBIDDEN、ACCOUNT_BANNED 或 TEACHER_NOT_LISTED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 投递不存在或不属于当前教员；错误码 NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 非“通过”状态（APPLICATION_STATE_CONFLICT）或幂等键冲突（IDEMPOTENCY_HIT）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /admin/applications/{applicationId}/review:
+    post:
+      operationId: reviewTeacherApplication
+      tags: [admin]
+      summary: 管理员审核待审投递
+      description: 仅状态为“待审”的投递可由管理员审核为“通过”或“拒绝”；拒绝必须填写理由。审核通过即锁定该候选报价（后续撤回/退出会作废并置空，普通操作不可直接修改已通过报价）。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: applicationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TeacherApplicationReviewRequest'
+      responses:
+        '201':
+          description: 审核成功（返回最新投递）或幂等重放返回首次结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/TeacherApplication'
+        '400':
+          description: 参数校验失败（含拒绝未填理由）；错误码 VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录或 Token 无效；错误码 UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非管理员或管理员状态异常；错误码 FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 投递不存在；错误码 NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 非待审状态（APPLICATION_STATE_CONFLICT）或幂等键冲突（IDEMPOTENCY_HIT）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /matches/check:
     post:
       operationId: checkRequirementMatchEligibility
@@ -545,6 +828,231 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
+  /admin/matches/runs:
+    post:
+      operationId: triggerMatchRun
+      tags: [matching]
+      summary: 为已发布需求触发 L1-L3 匹配运行并落库快照
+      description: |
+        管理员触发匹配。仅已发布且区域×科目运营开关开启的需求可进入匹配；
+        同一需求同一输入版本 10 分钟内重复触发返回最新 MatchRun 缓存，并发请求合并为一次运行。
+        成功后写入 dbo.match_run 与 dbo.match_candidate，并记录 MATCH_RUN_TRIGGER 审计。
+        clientRequestId 可通过 body.clientRequestId 或 X-Client-Request-Id 请求头传入（二选一，均缺失返回 400），
+        且在账号+操作范围内幂等；同一幂等键用于不同载荷返回 409 IDEMPOTENCY_HIT。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: X-Client-Request-Id
+          in: header
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 160 }
+          description: 幂等键；与 body.clientRequestId 二选一，均提供时以 body.clientRequestId 为准
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchRunTriggerRequest'
+      responses:
+        '201':
+          description: 匹配运行结果（新建或缓存复用）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MatchRunTriggerResult'
+        '400':
+          description: 请求字段校验失败；错误码 VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 未登录或 Token 无效；错误码 UNAUTHORIZED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 非管理员或账号状态异常；错误码 FORBIDDEN
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 需求不存在；错误码 NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 需求非已发布、运营开关关闭、输入版本变化或幂等键冲突（CONFLICT / IDEMPOTENCY_HIT）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      operationId: listMatchRuns
+      tags: [matching]
+      summary: 管理员查询匹配运行列表
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: requirementId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: limit
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      responses:
+        '200':
+          description: 匹配运行列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MatchRunListResponse'
+        '400': { description: 查询参数校验失败；错误码 VALIDATION_ERROR, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: 未登录或 Token 无效；错误码 UNAUTHORIZED, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '403': { description: 非管理员；错误码 FORBIDDEN, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /admin/matches/runs/{runId}:
+    get:
+      operationId: getMatchRun
+      tags: [matching]
+      summary: 管理员查询单次匹配运行及候选快照
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 匹配运行与候选明细
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MatchRunDetail'
+        '400': { description: 参数校验失败；错误码 VALIDATION_ERROR, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: 未登录或 Token 无效；错误码 UNAUTHORIZED, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '403': { description: 非管理员；错误码 FORBIDDEN, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { description: 匹配运行不存在；错误码 NOT_FOUND, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /admin/matches/runs/{runId}/candidates:
+    get:
+      operationId: listMatchRunCandidates
+      tags: [matching]
+      summary: 管理员查询匹配运行的候选列表
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 候选列表
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MatchCandidateListResponse'
+        '400': { description: 参数校验失败；错误码 VALIDATION_ERROR, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: 未登录或 Token 无效；错误码 UNAUTHORIZED, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '403': { description: 非管理员；错误码 FORBIDDEN, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { description: 匹配运行不存在；错误码 NOT_FOUND, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+  /admin/matches/runs/{runId}/ranking:
+    post:
+      operationId: triggerMatchRunRanking
+      tags: [matching]
+      summary: 为已完成的匹配运行触发 L4 异步 LLM 精排
+      description: |
+        仅主管理员可调用。精排绑定 match_run 与候选快照，不修改原始 L1-L3 的 match_candidate 行和 param_snapshot 原键。
+        前台最多等待 3 秒；超时或 Provider 失败时立即返回 L1-L3 排序与模板理由并标注“简化理由”，后台最多重试 2 次且总窗口不超过 10 分钟。
+        同一输入快照、同一候选快照与同一精排版本在 24 小时内返回缓存结果；候选快照变化时新结果只进入 archive，不覆盖旧 current。
+        clientRequestId 通过 body 或 X-Client-Request-Id 请求头二选一传入。
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: X-Client-Request-Id
+          in: header
+          required: false
+          schema: { type: string, minLength: 1, maxLength: 160 }
+          description: 幂等键；与 body.clientRequestId 二选一，均提供时以 body.clientRequestId 为准
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchRunRankingTriggerRequest'
+      responses:
+        '202':
+          description: 已触发异步精排并返回当前状态或模板降级结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MatchRunRankingTriggerResult'
+        '400': { description: 参数或 clientRequestId 校验失败；错误码 VALIDATION_ERROR, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: 未登录或 Token 无效；错误码 UNAUTHORIZED, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '403': { description: 非主管理员；错误码 FORBIDDEN, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { description: 匹配运行不存在；错误码 NOT_FOUND, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: 运行不是已完成或没有可精排候选；错误码 CONFLICT, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+    get:
+      operationId: getMatchRunRanking
+      tags: [matching]
+      summary: 查询匹配运行的异步精排状态、当前结果与存档
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: runId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 当前精排结果与候选快照变化后的存档结果
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/SuccessResponse'
+                  - type: object
+                    properties:
+                      data:
+                        $ref: '#/components/schemas/MatchRunRankingQuery'
+        '400': { description: 参数校验失败；错误码 VALIDATION_ERROR, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '401': { description: 未登录或 Token 无效；错误码 UNAUTHORIZED, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '403': { description: 非主管理员；错误码 FORBIDDEN, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '404': { description: 匹配运行不存在；错误码 NOT_FOUND, content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
   /teacher/certification:
     get:
       operationId: getTeacherCertification
@@ -834,6 +1342,36 @@ paths:
               schema:
                 $ref: '#/components/schemas/SuccessResponse'
   /admin/orgs/{orgId}/grants:
+    get:
+      operationId: listAdminGrants
+      tags: [admin]
+      summary: 主管理员查询机构副管理员授权
+      parameters:
+        - name: orgId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 授权列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminGrant'
+        '403':
+          description: 非主管理员
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     post:
       operationId: createAdminGrant
       tags: [admin]
@@ -865,6 +1403,34 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
   /admin/orgs/{orgId}/grants/{grantId}:
+    get:
+      operationId: getAdminGrant
+      tags: [admin]
+      summary: 主管理员查询单条副管理员授权
+      parameters:
+        - name: orgId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: grantId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: 授权详情
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminGrant'
+        '404':
+          description: 授权不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
     delete:
       operationId: revokeAdminGrant
       tags: [admin]
@@ -931,6 +1497,558 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+  /admin/channel-profiles:
+    get:
+      operationId: listChannelProfiles
+      tags: [admin]
+      summary: 查询企业托管通道档案
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: 通道档案列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/ChannelProfile' }
+    post:
+      operationId: createChannelProfile
+      tags: [admin]
+      summary: 创建企业托管通道档案
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChannelProfileRequest' }
+      responses:
+        '200':
+          description: 创建成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelProfile' }
+  /admin/channel-profiles/{profileId}:
+    patch:
+      operationId: updateChannelProfile
+      tags: [admin]
+      summary: 更新企业托管通道档案
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: profileId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChannelProfileRequest' }
+      responses:
+        '200':
+          description: 更新成功
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelProfile' }
+        '404':
+          description: 档案不存在
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /teacher/information-fee/quote:
+    post:
+      operationId: quoteInformationFee
+      tags: [teacher]
+      summary: 计算教员信息费和优惠结果
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InformationFeeQuoteRequest' }
+      responses:
+        '200':
+          description: 计价结果，金额均为分值字符串
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/InformationFeeQuote' }
+        '400':
+          description: 计价参数无效
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /requirements/{requirementId}/deposit:
+    get:
+      operationId: getRequirementDeposit
+      tags: [requirements]
+      summary: 查询需求独立押金
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: requirementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 押金账户和应冻金额
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DepositAccountResponse' }
+    post:
+      operationId: ensureRequirementDeposit
+      tags: [requirements]
+      summary: 校验并调整需求独立押金
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: requirementId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmedAmountFen]
+              properties:
+                confirmedAmountFen: { type: string, pattern: '^\\d+$' }
+      responses:
+        '200':
+          description: 押金足额校验结果和补退差额
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DepositEnsureResponse' }
+  /assignments/{assignmentId}/escrow/confirm:
+    post:
+      operationId: confirmAssignmentEscrow
+      tags: [assignment]
+      summary: 教员确认信息费托管到账
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [amountFen, idempotencyKey, channelTxnId]
+              properties:
+                amountFen: { type: string, pattern: '^\\d+$' }
+                idempotencyKey: { type: string, minLength: 1, maxLength: 160 }
+                channelTxnId: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        '200':
+          description: 托管确认结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EscrowConfirmation' }
+  /assignments/{assignmentId}/contact-card:
+    get:
+      operationId: getAssignmentContactCard
+      tags: [assignment]
+      summary: 查询托管后的联系方式卡片
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 白名单联系方式卡片，托管前只返回区域
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ContactCard' }
+  /assignments/{assignmentId}/trial-sessions:
+    post:
+      operationId: createTrialSession
+      tags: [assignment]
+      summary: 家长创建试课会话
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scheduledAt, hourlyRateAnchorFen, confirmedDepositFen]
+              properties:
+                scheduledAt: { type: integer, format: int64 }
+                hourlyRateAnchorFen: { type: string, pattern: '^\\d+$' }
+                confirmedDepositFen: { type: string, pattern: '^\\d+$' }
+                serviceFeePaidFen: { type: string, pattern: '^\\d+$' }
+      responses:
+        '200':
+          description: 试课会话已创建
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrialSession' }
+  /assignments/{sessionId}/start:
+    post:
+      operationId: startTrialSession
+      tags: [trial-session]
+      summary: 参与者在 15 分钟开始窗内点击开始试课
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 开始记录结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrialSession' }
+        '409':
+          description: 不在开始窗或状态冲突
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /assignments/{sessionId}/start-window/expire:
+    post:
+      operationId: expireTrialStartWindow
+      tags: [trial-session]
+      summary: 判定 15 分钟开始窗爽约分支
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 爽约状态迁移结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrialSession' }
+  /assignments/{sessionId}/boundary/open:
+    post:
+      operationId: openTrialBoundary
+      tags: [trial-session]
+      summary: 打开第 1 小时结束边界
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 边界已打开
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrialSession' } } }
+  /assignments/{sessionId}/boundary/continue:
+    post:
+      operationId: continueTrialBoundary
+      tags: [trial-session]
+      summary: 参与者确认继续第 2 小时
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 边界确认结果
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrialSession' } } }
+  /assignments/{sessionId}/boundary/expire:
+    post:
+      operationId: expireTrialBoundary
+      tags: [trial-session]
+      summary: 判定 10 分钟边界超时并进入 S2
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 边界超时结果
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrialSession' } } }
+  /assignments/{sessionId}/second-hour/stop:
+    post:
+      operationId: parentStopSecondHour
+      tags: [trial-session]
+      summary: 家长停止第二小时并进入待支付
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 待支付状态
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrialSession' } } }
+  /assignments/{sessionId}/second-hour/early-end:
+    post:
+      operationId: teacherEarlyEndSecondHour
+      tags: [trial-session]
+      summary: 教员提前结束第二小时并进入 S7
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: S7 结束状态
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrialSession' } } }
+  /assignments/{sessionId}/second-hour/expire:
+    post:
+      operationId: expireSecondHour
+      tags: [trial-session]
+      summary: 第二小时满 60 分钟进入待支付
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 待支付状态
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrialSession' } } }
+  /assignments/{sessionId}/events:
+    get:
+      operationId: listTrialSessionEvents
+      tags: [trial-session]
+      summary: 管理员查询试课不可篡改事件时间线
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 追加事件列表
+          content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/TrialSessionEvent' } } } } } }
+    post:
+      operationId: appendTrialSessionEvent
+      tags: [trial-session]
+      summary: 管理员追加试课事件
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [eventType, actorRole]
+              properties:
+                eventType: { type: string, maxLength: 32 }
+                actorRole: { type: string, maxLength: 16 }
+                fromState: { type: string }
+                toState: { type: string }
+                payload: { type: object }
+      responses:
+        '200':
+          description: 事件已追加
+          content: { application/json: { schema: { $ref: '#/components/schemas/TrialSessionEvent' } } }
+  /assignments/{sessionId}/payment:
+    post:
+      operationId: payLessonFee
+      tags: [trial-session]
+      summary: 家长支付第二小时课时费
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channelTxnId]
+              properties: { channelTxnId: { type: string, minLength: 1, maxLength: 128 } }
+      responses:
+        '200':
+          description: 支付成功
+          content: { application/json: { schema: { $ref: '#/components/schemas/LessonPayment' } } }
+  /assignments/{sessionId}/payment/grace-expire:
+    post:
+      operationId: expireLessonPaymentGrace
+      tags: [trial-session]
+      summary: 24 小时宽限到期提醒教员申报
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 进入待申报提醒状态
+          content: { application/json: { schema: { $ref: '#/components/schemas/LessonPayment' } } }
+  /assignments/{sessionId}/arrears-claim:
+    post:
+      operationId: claimLessonArrears
+      tags: [trial-session]
+      summary: 教员在 72 小时窗口内申报欠费
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: 已进入 24 小时人工复核
+          content: { application/json: { schema: { $ref: '#/components/schemas/ArrearsReview' } } }
+  /assignments/{sessionId}/arrears-review:
+    post:
+      operationId: reviewLessonArrears
+      tags: [trial-session]
+      summary: 管理员人工复核欠费申报
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              properties: { decision: { type: string, enum: [已支付, 应付, 免付] } }
+      responses:
+        '200':
+          description: 人工复核结果
+          content: { application/json: { schema: { $ref: '#/components/schemas/ArrearsReview' } } }
+  /assignments/{sessionId}/w1/compensate:
+    post:
+      operationId: compensateW1
+      tags: [trial-session]
+      summary: 管理员执行 W1 押金赔付
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [idempotencyKey], properties: { idempotencyKey: { type: string, maxLength: 160 } } }
+      responses:
+        '200':
+          description: W1 已唯一赔付
+          content: { application/json: { schema: { $ref: '#/components/schemas/W1Settlement' } } }
+  /assignments/{sessionId}/late-payment/refund:
+    post:
+      operationId: refundLatePayment
+      tags: [trial-session]
+      summary: 管理员处理迟到课时费原路退款
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [idempotencyKey], properties: { idempotencyKey: { type: string, maxLength: 160 } } }
+      responses:
+        '200':
+          description: 迟到付款已原路退款
+          content: { application/json: { schema: { $ref: '#/components/schemas/W1Settlement' } } }
+  /assignments/{sessionId}/declaration:
+    post:
+      operationId: declareTrialResult
+      tags: [trial-session]
+      summary: 家长或教员申报试课结果
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object, required: [result], properties: { result: { type: string, enum: [成功, 失败] } } } }
+      responses:
+        '200':
+          description: 申报结果
+          content: { application/json: { schema: { $ref: '#/components/schemas/Declaration' } } }
+  /assignments/{sessionId}/declaration/expire-response:
+    post:
+      operationId: expireDeclarationResponse
+      tags: [trial-session]
+      summary: 72 小时无响应转 S5
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: S5, content: { application/json: { schema: { $ref: '#/components/schemas/Declaration' } } } } }
+  /assignments/{sessionId}/declaration/expire-deadlock:
+    post:
+      operationId: expireDeclarationDeadlock
+      tags: [trial-session]
+      summary: 30 天无人申报转 S5
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: S5, content: { application/json: { schema: { $ref: '#/components/schemas/Declaration' } } } } }
+  /assignments/{sessionId}/r1/dispute:
+    post:
+      operationId: createR1Dispute
+      tags: [trial-session]
+      summary: 创建 R1 申诉
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [evidenceRefs], properties: { evidenceRefs: { type: array, minItems: 2, items: { type: string } } } } } }
+      responses: { '200': { description: 申诉已进入待裁定, content: { application/json: { schema: { $ref: '#/components/schemas/R1Dispute' } } } } }
+  /assignments/{sessionId}/r1/dispute/{disputeId}/rule:
+    post:
+      operationId: ruleR1Dispute
+      tags: [trial-session]
+      summary: 管理员裁定 R1
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision, summary, ruleBasis, evidenceRefs]
+              properties:
+                decision: { type: string, enum: [成功, 失败] }
+                summary: { type: string, minLength: 1 }
+                ruleBasis: { type: string, minLength: 1 }
+                evidenceRefs: { type: array, minItems: 2, items: { type: string } }
+      responses: { '200': { description: 裁定结果, content: { application/json: { schema: { $ref: '#/components/schemas/R1Dispute' } } } } }
+  /assignments/{sessionId}/deposit/refund:
+    post:
+      operationId: refundRequirementDeposit
+      tags: [trial-session]
+      summary: 管理员执行 T+1 押金退回
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      requestBody:
+        required: true
+        content: { application/json: { schema: { type: object, required: [idempotencyKey], properties: { idempotencyKey: { type: string, maxLength: 160 } } } } }
+      responses: { '200': { description: 押金已退回, content: { application/json: { schema: { $ref: '#/components/schemas/DepositRefund' } } } } }
+  /assignments/{sessionId}/reconciliation:
+    get:
+      operationId: reconcileRequirementDeposit
+      tags: [trial-session]
+      summary: 查询押金来源流水和对账结果
+      security: [{ bearerAuth: [] }]
+      parameters: [{ name: sessionId, in: path, required: true, schema: { type: string, format: uuid } }]
+      responses: { '200': { description: 对账结果, content: { application/json: { schema: { $ref: '#/components/schemas/Reconciliation' } } } } }
+        '409':
+          description: 时段冲突或分配未进入对接中
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+  /admin/matches/assignments:
+    post:
+      operationId: createAssignment
+      summary: 管理员从通过投递中指派教员
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAssignmentRequest'
+      responses:
+        '201': { description: 指派成功 }
+        '400': { description: 请求无效 }
+        '401': { description: 未登录 }
+        '403': { description: 仅主管理员可指派 }
+        '404': { description: 需求或投递不存在 }
+        '409': { description: 状态冲突或已有活跃指派 }
+
 components:
   schemas:
     RequestCodeRequest:
@@ -994,6 +2112,205 @@ components:
             allowAllOrgData: { type: boolean }
         reason: { type: string }
         totpCode: { type: string, pattern: '^\\d{6}$', description: 高敏操作重新验证验证码，可在登录后的 10 分钟内省略 }
+    AdminGrant:
+      type: object
+      required: [id, adminUserId, orgId, permissions, dataScope, status, effectiveAt]
+      properties:
+        id: { type: string, format: uuid }
+        adminUserId: { type: string, format: uuid }
+        orgId: { type: string, format: uuid }
+        grantedBy: { type: string, format: uuid }
+        permissions:
+          type: array
+          items:
+            type: string
+            enum: [ORG_REQUIREMENT_CREATE, ORG_REQUIREMENT_EDIT, ORG_BATCH_IMPORT, ORG_AI_PARSE, ORG_REVIEW_QUEUE, ORG_ORDER_VIEW, ORG_EXPORT]
+        dataScope: { type: object }
+        status: { type: string, enum: [待生效, 生效中, 已撤销, 已过期] }
+        effectiveAt: { type: integer, format: int64 }
+        expireAt: { type: integer, format: int64 }
+    ChannelProfileRequest:
+      type: object
+      required: [providerCode, environment, capabilities]
+      properties:
+        providerCode: { type: string, minLength: 1, maxLength: 64 }
+        accountRef: { type: string, maxLength: 128 }
+        environment: { type: string, enum: [demo, test, prod] }
+        capabilities: { type: object, additionalProperties: { type: boolean } }
+        webhookSecretRef: { type: string, maxLength: 128, description: 密钥引用，不能填写密钥本身 }
+        status: { type: string, enum: [待接入, 启用, 停用, 已失效] }
+        effectiveAt: { type: integer, format: int64 }
+        expireAt: { type: integer, format: int64 }
+    ChannelProfile:
+      allOf:
+        - $ref: '#/components/schemas/ChannelProfileRequest'
+        - type: object
+          required: [id, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            createdBy: { type: string, format: uuid, nullable: true }
+            updatedBy: { type: string, format: uuid, nullable: true }
+            createdAt: { type: integer, format: int64 }
+    InformationFeeQuoteRequest:
+      type: object
+      required: [demandType, hourlyRateYuan, durationHours]
+      properties:
+        demandType: { type: string, enum: [次课单, 频课单] }
+        hourlyRateYuan: { type: integer, minimum: 20, maximum: 500 }
+        durationHours: { type: number, enum: [1, 1.5, 2, 2.5, 3] }
+        lessonCount: { type: integer, minimum: 1 }
+        weeklyFrequency: { type: integer, minimum: 1, maximum: 7 }
+        now: { type: integer, format: int64, description: 仅用于测试复现，生产环境使用服务器时间 }
+        redeemedFirstOrderCount: { type: integer, minimum: 0 }
+        contributionPoints: { type: integer, minimum: 0 }
+    InformationFeeQuote:
+      type: object
+      required: [faceAmountFen, payableAmountFen, discountType, firstOrderEligible, contributionEligible]
+      properties:
+        faceAmountFen: { type: string, pattern: '^\\d+$' }
+        firstOrderAmountFen: { type: string, nullable: true, pattern: '^\\d+$' }
+        contributionAmountFen: { type: string, nullable: true, pattern: '^\\d+$' }
+        payableAmountFen: { type: string, pattern: '^\\d+$' }
+        discountType: { type: string, enum: [首单8折, 贡献分抵扣, 无] }
+        firstOrderEligible: { type: boolean }
+        contributionEligible: { type: boolean }
+    DepositAccountResponse:
+      type: object
+      required: [requirementId, requiredAmountFen]
+      properties:
+        requirementId: { type: string, format: uuid }
+        requiredAmountFen: { type: string, nullable: true, pattern: '^\\d+$' }
+        account: { $ref: '#/components/schemas/DepositAccount' }
+    DepositEnsureResponse:
+      type: object
+      required: [account, deltaFen, sufficient]
+      properties:
+        account: { $ref: '#/components/schemas/DepositAccount' }
+        deltaFen: { type: string, pattern: '^-?\\d+$' }
+        sufficient: { type: boolean }
+    DepositAccount:
+      type: object
+      required: [id, requirementId, parentId, quotaBaseFen, frozenAmountFen, state, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        requirementId: { type: string, format: uuid }
+        parentId: { type: string, format: uuid }
+        quotaBaseFen: { type: string, pattern: '^\\d+$' }
+        frozenAmountFen: { type: string, pattern: '^\\d+$' }
+        state: { type: string, enum: [待冻结, 已冻结, 退回中, 已退回, 赔付中, 已赔付] }
+        updatedAt: { type: integer, format: int64 }
+    EscrowConfirmation:
+      type: object
+      required: [assignmentId, escrowState, assignmentStatus]
+      properties:
+        assignmentId: { type: string, format: uuid }
+        escrowState: { type: string, enum: [托管中, 已落袋] }
+        assignmentStatus: { type: string, enum: [对接中, 已完成] }
+        infoFeeAmountFen: { type: string, nullable: true, pattern: '^\\d+$' }
+    ContactCard:
+      type: object
+      required: [unlocked]
+      properties:
+        unlocked: { type: boolean }
+        regionCode: { type: string, nullable: true }
+        phone: { type: string, nullable: true }
+        addressDetail: { type: string, nullable: true }
+    TrialSession:
+      type: object
+      required: [id, assignmentId, scheduledAt, hourlyRateAnchorFen, retryServiceFeeFen]
+      properties:
+        id: { type: string, format: uuid }
+        assignmentId: { type: string, format: uuid }
+        scheduledAt: { type: integer, format: int64 }
+        hourlyRateAnchorFen: { type: string, pattern: '^\\d+$' }
+        retryServiceFeeFen: { type: string, pattern: '^\\d+$' }
+        state: { type: string }
+    TrialSessionEvent:
+      type: object
+      required: [id, sessionId, eventType, actorRole, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        eventType: { type: string }
+        actorId: { type: string, format: uuid, nullable: true }
+        actorRole: { type: string }
+        fromState: { type: string, nullable: true }
+        toState: { type: string, nullable: true }
+        payload: { type: object, nullable: true }
+        createdAt: { type: integer, format: int64 }
+    LessonPayment:
+      type: object
+      required: [sessionId, amountFen, state]
+      properties:
+        sessionId: { type: string, format: uuid }
+        parentId: { type: string, format: uuid }
+        teacherId: { type: string, format: uuid }
+        hourlyRateFen: { type: string, pattern: '^\\d+$' }
+        amountFen: { type: string, pattern: '^\\d+$' }
+        channelTxnId: { type: string, nullable: true }
+        state: { type: string, enum: [已支付, 待申报] }
+        paidAt: { type: integer, nullable: true, format: int64 }
+        reminderSentAt: { type: integer, nullable: true, format: int64 }
+    ArrearsReview:
+      type: object
+      required: [sessionId, state, payState]
+      properties:
+        sessionId: { type: string, format: uuid }
+        state: { type: string, enum: [待欠费复核, 待申报, 已结束·已核实] }
+        payState: { type: string, enum: [未付, 已付, 免付] }
+        declaredTutor: { type: string, nullable: true }
+        arrearsReviewDeadline: { type: integer, nullable: true, format: int64 }
+        reviewDecision: { type: string, nullable: true }
+    W1Settlement:
+      type: object
+      required: [sessionId, action, amountFen, idempotencyKey, state]
+      properties:
+        sessionId: { type: string, format: uuid }
+        action: { type: string, enum: [W1赔付, 迟到退款] }
+        amountFen: { type: string, pattern: '^\\d+$' }
+        idempotencyKey: { type: string }
+        state: { type: string, enum: [已完成] }
+    Declaration:
+      type: object
+      required: [state]
+      properties:
+        sessionId: { type: string, format: uuid }
+        state: { type: string, enum: [待对方响应, 已结束·已签约(S4), 已结束·失败(S5)] }
+        declaredParent: { type: string, nullable: true }
+        declaredTutor: { type: string, nullable: true }
+        counterState: { type: string, nullable: true }
+        counterDeadline: { type: integer, nullable: true, format: int64 }
+    R1Dispute:
+      type: object
+      required: [id, sessionId, state, evidenceRefs]
+      properties:
+        id: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        state: { type: string, enum: [待裁定, 已裁定] }
+        rulingSummary: { type: string, nullable: true }
+        ruleBasis: { type: string, nullable: true }
+        evidenceRefs: { type: array, items: { type: string } }
+        ruledAt: { type: integer, nullable: true, format: int64 }
+    DepositRefund:
+      type: object
+      required: [sessionId, action, amountFen, idempotencyKey]
+      properties:
+        sessionId: { type: string, format: uuid }
+        action: { type: string, enum: [押金退回] }
+        amountFen: { type: string, pattern: '^\\d+$' }
+        idempotencyKey: { type: string }
+    Reconciliation:
+      type: object
+      required: [sessionId, requiredAmountFen, frozenAmountFen, refundedAmountFen, balanced]
+      properties:
+        sessionId: { type: string, format: uuid }
+        depositAccountId: { type: string, nullable: true, format: uuid }
+        requiredAmountFen: { type: string, pattern: '^\\d+$' }
+        frozenAmountFen: { type: string, pattern: '^\\d+$' }
+        refundedAmountFen: { type: string, pattern: '^\\d+$' }
+        settlementCount: { type: integer }
+        balanced: { type: boolean }
+        sourceTransactions: { type: array, items: { type: object } }
     SensitiveReauthRequest:
       type: object
       properties:
@@ -1030,6 +2347,20 @@ components:
         hourlyRate: { type: [integer, 'null'], minimum: 2000, maximum: 50000 }
         sessionHours: { type: [number, 'null'], enum: [1, 1.5, 2, 2.5, 3, null] }
         weeklyFreq: { type: [integer, 'null'], minimum: 1, maximum: 7 }
+        freqMin: { type: [integer, 'null'], minimum: 1, maximum: 7, description: 次课每周频次下限 }
+        freqMax: { type: [integer, 'null'], minimum: 1, maximum: 7, description: 次课每周频次上限 }
+        timeReq:
+          type: array
+          minItems: 1
+          description: 可约时段数组（Asia/Shanghai），用于 R3/R4 时间容量硬过滤，并写入匹配输入快照
+          items:
+            type: object
+            additionalProperties: false
+            required: [dow, start, end]
+            properties:
+              dow: { type: integer, minimum: 1, maximum: 7, description: 1=周一，7=周日 }
+              start: { type: string, pattern: '^\d{2}:\d{2}$', example: '09:00' }
+              end: { type: string, pattern: '^\d{2}:\d{2}$', example: '12:00' }
         totalSessions: { type: [integer, 'null'], minimum: 1 }
     AiRequirementParseResponse:
       type: object
@@ -1128,7 +2459,7 @@ components:
         regionName: { type: string }
         serviceMode: { type: string, enum: [上门, 网络] }
         listType: { type: string, enum: [频课, 次课] }
-        hourlyRate: { type: integer, minimum: 2000, maximum: 50000 }
+        hourlyRate: { type: [integer, 'null'], minimum: 2000, maximum: 50000, description: 带价单为需求预算，报价单为 null（大厅展示“教员报价”） }
         sessionHours: { type: number, enum: [1, 1.5, 2, 2.5, 3] }
         weeklyFreq: { type: integer, minimum: 1, maximum: 7 }
         totalSessions: { type: integer, minimum: 1 }
@@ -1181,6 +2512,310 @@ components:
         missingProfileFieldLabels:
           type: array
           items: { type: string }
+    TeacherApplicationRequirement:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - status
+        - subjectCode
+        - subjectName
+        - grade
+        - regionCode
+        - regionName
+        - serviceMode
+        - listType
+        - hourlyRate
+        - sessionHours
+        - weeklyFreq
+        - totalSessions
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, description: 需求当前状态（已关闭时业务字段可能已脱敏清空） }
+        subjectCode: { type: [string, 'null'] }
+        subjectName: { type: [string, 'null'] }
+        grade: { type: [string, 'null'] }
+        regionCode: { type: [string, 'null'] }
+        regionName: { type: [string, 'null'] }
+        serviceMode: { type: [string, 'null'], enum: [上门, 网络, null] }
+        listType: { type: [string, 'null'], enum: [频课, 次课, null] }
+        hourlyRate: { type: [integer, 'null'], minimum: 2000, maximum: 50000, description: 报价单为 null }
+        sessionHours: { type: [number, 'null'], enum: [1, 1.5, 2, 2.5, 3, null] }
+        weeklyFreq: { type: [integer, 'null'], minimum: 1, maximum: 7 }
+        totalSessions: { type: [integer, 'null'], minimum: 1 }
+    TeacherApplication:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - requirementId
+        - teacherId
+        - status
+        - quotedRate
+        - message
+        - rejectReason
+        - createdAt
+        - updatedAt
+        - reviewedAt
+        - requirement
+      properties:
+        id: { type: string, format: uuid }
+        requirementId: { type: string, format: uuid }
+        teacherId: { type: string, format: uuid }
+        status:
+          type: string
+          enum: [待审, 通过, 拒绝, 已撤回, 已退出, 已匹配他人, 被指派]
+        quotedRate: { type: [integer, 'null'], minimum: 2000, maximum: 50000, description: 报价单报价；撤回/退出后作废为 null }
+        message: { type: [string, 'null'], maxLength: 50 }
+        rejectReason: { type: [string, 'null'], maxLength: 256 }
+        createdAt: { type: integer, description: Unix 秒 }
+        updatedAt: { type: integer, description: Unix 秒 }
+        reviewedAt: { type: [integer, 'null'], description: 审核时间（Unix 秒） }
+        requirement:
+          $ref: '#/components/schemas/TeacherApplicationRequirement'
+    TeacherApplicationCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [clientRequestId]
+      properties:
+        clientRequestId:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: 账号 + 操作范围内的幂等键
+        quotedRate:
+          type: [integer, 'null']
+          minimum: 2000
+          maximum: 50000
+          description: 报价单必填（分/小时）；带价单必须省略或为 null
+        message:
+          type: [string, 'null']
+          maxLength: 50
+          description: 自我推荐，最多 50 字
+    TeacherApplicationActionRequest:
+      type: object
+      additionalProperties: false
+      required: [clientRequestId]
+      properties:
+        clientRequestId:
+          type: string
+          minLength: 1
+          maxLength: 160
+    TeacherApplicationReviewRequest:
+      type: object
+      additionalProperties: false
+      required: [clientRequestId, decision]
+      properties:
+        clientRequestId:
+          type: string
+          minLength: 1
+          maxLength: 160
+        decision:
+          type: string
+          enum: [通过, 拒绝]
+        reason:
+          type: [string, 'null']
+          maxLength: 256
+          description: 拒绝时必填
+    TeacherApplicationListResponse:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeacherApplication'
+        total:
+          type: integer
+          minimum: 0
+    MatchRunTriggerRequest:
+      type: object
+      additionalProperties: false
+      required: [requirementId]
+      properties:
+        requirementId: { type: string, format: uuid }
+        clientRequestId:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: 账号 + 操作范围内的幂等键；缺省时必须通过 X-Client-Request-Id 请求头传入，均缺失返回 400 VALIDATION_ERROR
+    MatchRun:
+      type: object
+      additionalProperties: false
+      required: [id, requirementId, inputVersion, paramSnapshot, embeddingModel, llmModel, status, createdAt, completedAt]
+      properties:
+        id: { type: string, format: uuid }
+        requirementId: { type: string, format: uuid }
+        inputVersion: { type: integer, minimum: 1 }
+        paramSnapshot:
+          type: object
+          description: Config 全键、embedding/LLM 模型、映射版本（mappingVersions）、gitSha、教员快照哈希（teacherSnapshotHash）、用于缓存指纹的 snapshotHash、需求输入与结果摘要；缺失向量按语义修正 0（ΔS=0）处理并写入 SEMANTIC_MISSING_NEUTRAL 告警。S04-04 异步精排只新增 l4Ranking（current/archive/rankingVersion）键，不修改原始 L1-L3 键，也不更新 match_candidate 行
+          additionalProperties: true
+        embeddingModel: { type: [string, 'null'] }
+        llmModel: { type: [string, 'null'], description: L4 异步精排未启用时为 null }
+        status: { type: string, enum: [运行中, 已完成, 失败, 已取消] }
+        createdAt: { type: integer, description: Unix 秒 }
+        completedAt: { type: [integer, 'null'], description: Unix 秒 }
+    MatchCandidate:
+      type: object
+      additionalProperties: false
+      required: [id, runId, teacherId, sawRank, finalRank, totalScore, subscores, reason, warnings, degradedFlags, outcome, outcomeAt]
+      properties:
+        id: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        teacherId: { type: string, format: uuid }
+        sawRank: { type: integer, minimum: 1 }
+        finalRank: { type: integer, minimum: 1 }
+        totalScore: { type: number, minimum: 0, maximum: 100 }
+        subscores:
+          type: object
+          description: 六维子分、semanticCosine/semanticDelta（及兼容别名 semDelta）、sawScore、membershipBonus（别名 memberBonus）、distanceKm、overlapHours（别名 H_I）、requiredHours、fitSessions（别名 A）
+          additionalProperties: true
+        reason: { type: [string, 'null'], maxLength: 256 }
+        warnings:
+          type: array
+          items: { type: string }
+        degradedFlags:
+          type: array
+          items: { type: string }
+        outcome: { type: string, enum: [未处理, 已指派, 跳过, 指派其他] }
+        outcomeAt: { type: [integer, 'null'], description: Unix 秒 }
+    MatchRunDetail:
+      type: object
+      additionalProperties: false
+      required: [run, candidates]
+      properties:
+        run: { $ref: '#/components/schemas/MatchRun' }
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/MatchCandidate' }
+    MatchRunTriggerResult:
+      type: object
+      additionalProperties: false
+      required: [run, candidates, reused]
+      properties:
+        run: { $ref: '#/components/schemas/MatchRun' }
+        candidates:
+          type: array
+          items: { $ref: '#/components/schemas/MatchCandidate' }
+        reused: { type: boolean, description: true 表示返回 10 分钟缓存或幂等重放结果 }
+    MatchRunListResponse:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MatchRun' }
+        total: { type: integer, minimum: 0 }
+    MatchCandidateListResponse:
+      type: object
+      additionalProperties: false
+      required: [runId, items, total]
+      properties:
+        runId: { type: string, format: uuid }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/MatchCandidate' }
+        total: { type: integer, minimum: 0 }
+    MatchRunRankingTriggerRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        clientRequestId:
+          type: string
+          minLength: 1
+          maxLength: 160
+          description: 账号 + 操作范围内的幂等键；缺省时必须通过 X-Client-Request-Id 请求头传入，均缺失返回 400 VALIDATION_ERROR
+    MatchRunRankingCandidateResult:
+      type: object
+      additionalProperties: false
+      required: [teacherId, baseRank, baseScore, llmRank, finalRank, reason, riskNotice, guardrailAdjusted]
+      properties:
+        teacherId: { type: string, format: uuid }
+        baseRank: { type: integer, minimum: 1, description: 原始 L1-L3 finalRank }
+        baseScore: { type: number, minimum: 0, maximum: 100, description: 原始 L1-L3 totalScore }
+        llmRank: { type: [integer, 'null'], minimum: 1, description: 模板理由或未调用 LLM 时为 null }
+        finalRank: { type: integer, minimum: 1, description: 经 8 分护栏校正后的精排名次 }
+        reason: { type: string, minLength: 1, maxLength: 30, description: 可解释理由，严禁 PII }
+        riskNotice: { type: [string, 'null'], maxLength: 60, description: 风险提示，严禁 PII }
+        guardrailAdjusted: { type: boolean, description: true 表示因 8 分护栏发生过回退并留痕 }
+    MatchRunRankingConfig:
+      type: object
+      additionalProperties: false
+      required: [timeoutMs, maxRetries, retryWindowMs, cacheTtlMs, topN, guardrailMaxSwapDelta]
+      properties:
+        timeoutMs: { type: integer, minimum: 1, description: 默认 3000；测试可通过 RANKING_TIMEOUT_MS 缩短 }
+        maxRetries: { type: integer, const: 2 }
+        retryWindowMs: { type: integer, minimum: 1, description: 后台重试总窗口，默认 600000 }
+        cacheTtlMs: { type: integer, minimum: 1, description: 同快照结果缓存，默认 86400000 }
+        topN: { type: integer, minimum: 1, maximum: 10 }
+        guardrailMaxSwapDelta: { type: integer, const: 8 }
+    MatchRunRankingTask:
+      type: object
+      additionalProperties: false
+      required: [taskId, runId, rankingVersion, templateVersion, model, inputSnapshotHash, candidateSnapshotHash, status, retryCount, maxRetries, degraded, reasonMode, results, warnings, degradedFlags, createdAt, updatedAt, completedAt, archived, config]
+      properties:
+        taskId: { type: string, format: uuid }
+        runId: { type: string, format: uuid }
+        rankingVersion: { type: string, const: l4-1.0.0 }
+        templateVersion: { type: string, const: l4-template-1.0.0 }
+        model: { type: string, description: LLM 模型版本；模板降级时为 pending 或实际模型标识 }
+        inputSnapshotHash: { type: string, minLength: 1, description: 匹配运行输入快照哈希 }
+        candidateSnapshotHash: { type: string, minLength: 1, description: L1-L3 候选快照哈希，绑定不可覆盖 }
+        status: { type: string, enum: [运行中, 已完成, 降级, 失败, 已存档] }
+        retryCount: { type: integer, minimum: 0, maximum: 2 }
+        maxRetries: { type: integer, const: 2 }
+        degraded: { type: boolean, description: true 表示当前结果使用模板理由（简化理由） }
+        reasonMode: { type: string, enum: [llm, template] }
+        results:
+          type: array
+          items: { $ref: '#/components/schemas/MatchRunRankingCandidateResult' }
+        warnings:
+          type: array
+          items: { type: string }
+        degradedFlags:
+          type: array
+          items: { type: string }
+        createdAt: { type: integer, description: Unix 秒 }
+        updatedAt: { type: integer, description: Unix 秒 }
+        completedAt: { type: [integer, 'null'], description: Unix 秒 }
+        archived:
+          type: boolean
+          description: true 表示任务位于 archive（候选快照变化后仅存档，不覆盖 current 旧结果）；archive 任务正常收敛后统一为 已存档，降级等待后台重试期间可暂为 降级；current 任务被快照变化打断时迁入 archive、置 已存档 且 current 置空
+        config: { $ref: '#/components/schemas/MatchRunRankingConfig' }
+    MatchRunRankingTriggerResult:
+      type: object
+      additionalProperties: false
+      required: [runId, applied, reused, task]
+      properties:
+        runId: { type: string, format: uuid }
+        applied: { type: boolean, description: true 表示结果是当前结果；false 表示仅存档 }
+        reused: { type: boolean, description: true 表示命中 24 小时同快照 current/archive 缓存、未新增 Provider 调用；幂等重放原样返回首次结果及其 reused 值（同样不会新增 Provider 调用） }
+        task: { $ref: '#/components/schemas/MatchRunRankingTask' }
+    MatchRunRankingQuery:
+      type: object
+      additionalProperties: false
+      required: [runId, current, archive, total]
+      properties:
+        runId: { type: string, format: uuid }
+        current:
+          oneOf:
+            - $ref: '#/components/schemas/MatchRunRankingTask'
+            - type: 'null'
+        archive:
+          type: array
+          items: { $ref: '#/components/schemas/MatchRunRankingTask' }
+        total: { type: integer, minimum: 0 }
+    CreateAssignmentRequest:
+      type: object
+      additionalProperties: false
+      required: [requirementId, teacherId, applicationId]
+      properties:
+        requirementId: { type: string, format: uuid }
+        teacherId: { type: string, format: uuid }
+        applicationId: { type: string, format: uuid }
     SuccessResponse:
       type: object
       required: [code, data, requestId]

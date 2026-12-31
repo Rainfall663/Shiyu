@@ -1,9 +1,13 @@
-import { Body, Controller, Delete, Get, Headers, Param, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Headers, Param, Patch, Post } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { AuthError, FIXED_DEPUTY_PERMISSIONS } from '@shiyu/auth';
 import { appendAudit, ApiContextService } from './context.service.js';
 import { isActiveDictionaryCode } from './dictionaries.js';
 import { loadTeacherListingStatus } from './teacher-listing.js';
+
+const CHANNEL_ENVIRONMENTS = ['demo', 'test', 'prod'] as const;
+const CHANNEL_STATUSES = ['待接入', '启用', '停用', '已失效'] as const;
+const SECRET_FIELDS = ['secret', 'webhookSecret', 'apiKey', 'accessToken', 'privateKey', 'password'];
 
 @Controller('admin')
 export class AdminController {
@@ -71,6 +75,38 @@ export class AdminController {
     }
   }
 
+  @Get('channel-profiles')
+  async listChannelProfiles(@Headers('authorization') authorization: string | undefined) {
+    const claims = this.requireAdminClaims(authorization);
+    this.requireSupervisor(claims.userId);
+    return { items: await this.contextService.get().channelProfiles.list() };
+  }
+
+  @Post('channel-profiles')
+  async createChannelProfile(@Body() body: any, @Headers('authorization') authorization: string | undefined) {
+    const context = this.contextService.get();
+    const claims = this.requireAdminClaims(authorization);
+    this.requireSupervisor(claims.userId);
+    const record = this.parseChannelProfile(body, claims.userId);
+    const saved = await context.channelProfiles.save(record);
+    await appendAudit(context, { operatorId: claims.userId, operatorRole: '管理员', permissionSnapshot: { permissions: ['CHANNEL_PROFILE_EDIT'] }, action: 'CHANNEL_PROFILE_CREATE', targetType: 'channel_profile', targetId: record.id, afterVal: saved, createdAt: new Date().toISOString() });
+    return saved;
+  }
+
+  @Patch('channel-profiles/:profileId')
+  async updateChannelProfile(@Param('profileId') profileId: string, @Body() body: any, @Headers('authorization') authorization: string | undefined) {
+    const context = this.contextService.get();
+    const claims = this.requireAdminClaims(authorization);
+    this.requireSupervisor(claims.userId);
+    const existing = await context.channelProfiles.getById(profileId);
+    if (!existing) throw new AuthError('NOT_FOUND', '托管通道档案不存在');
+    const record = this.parseChannelProfile(body, claims.userId, profileId, existing.createdBy, existing.createdAt);
+    const updated = await context.channelProfiles.update(profileId, record);
+    if (!updated) throw new AuthError('NOT_FOUND', '托管通道档案不存在');
+    await appendAudit(context, { operatorId: claims.userId, operatorRole: '管理员', permissionSnapshot: { permissions: ['CHANNEL_PROFILE_EDIT'] }, action: 'CHANNEL_PROFILE_UPDATE', targetType: 'channel_profile', targetId: profileId, afterVal: updated, createdAt: new Date().toISOString() });
+    return updated;
+  }
+
   @Post('orgs/:orgId/grants')
   async createGrant(@Param('orgId') orgId: string, @Body() body: any, @Headers('authorization') authorization: string | undefined) {
     const context = this.contextService.get();
@@ -112,6 +148,24 @@ export class AdminController {
     return { revoked: true };
   }
 
+  @Get('orgs/:orgId/grants')
+  async listGrants(@Param('orgId') orgId: string, @Headers('authorization') authorization: string | undefined) {
+    const context = this.contextService.get();
+    const claims = this.requireAdminClaims(authorization);
+    if (context.adminSecurity.getAdminLevel(claims.userId) !== '主管理员') throw new AuthError('FORBIDDEN', '只有主管理员可以查看副管理员授权');
+    return { items: await context.grants.list(orgId) };
+  }
+
+  @Get('orgs/:orgId/grants/:grantId')
+  async getGrant(@Param('orgId') orgId: string, @Param('grantId') grantId: string, @Headers('authorization') authorization: string | undefined) {
+    const context = this.contextService.get();
+    const claims = this.requireAdminClaims(authorization);
+    if (context.adminSecurity.getAdminLevel(claims.userId) !== '主管理员') throw new AuthError('FORBIDDEN', '只有主管理员可以查看副管理员授权');
+    const grant = await context.grants.getById(grantId, orgId);
+    if (!grant) throw new AuthError('NOT_FOUND', '副管理员授权不存在');
+    return grant;
+  }
+
   @Post('orgs/:orgId/permission-check')
   async permissionCheck(@Param('orgId') orgId: string, @Body() body: any, @Headers('authorization') authorization: string | undefined) {
     const context = this.contextService.get();
@@ -130,5 +184,22 @@ export class AdminController {
     const claims = context.tokens.verify(token);
     if (claims.role !== '管理员' || claims.status !== '正常') throw new AuthError('FORBIDDEN', '仅管理员可执行此操作');
     return claims;
+  }
+
+  private requireSupervisor(userId: string) {
+    if (this.contextService.get().adminSecurity.getAdminLevel(userId) !== '主管理员') throw new AuthError('FORBIDDEN', '只有主管理员可以维护托管通道档案');
+  }
+
+  private parseChannelProfile(body: any, userId: string, id: string = randomUUID(), createdBy: string | null = userId, createdAt = Math.floor(Date.now() / 1000)) {
+    for (const field of SECRET_FIELDS) if (body?.[field] !== undefined && body[field] !== null && body[field] !== '') throw new AuthError('VALIDATION_ERROR', '密钥不得写入通道档案，请仅保存 secretRef 引用');
+    const providerCode = String(body?.providerCode || '').trim();
+    const environment = body?.environment;
+    const status = body?.status || '待接入';
+    const capabilities = body?.capabilities;
+    if (!providerCode || providerCode.length > 64) throw new AuthError('VALIDATION_ERROR', 'providerCode 必须为 1-64 个字符');
+    if (!CHANNEL_ENVIRONMENTS.includes(environment)) throw new AuthError('VALIDATION_ERROR', 'environment 无效');
+    if (!CHANNEL_STATUSES.includes(status)) throw new AuthError('VALIDATION_ERROR', 'status 无效');
+    if (!capabilities || typeof capabilities !== 'object' || Array.isArray(capabilities) || Object.values(capabilities).some((value) => typeof value !== 'boolean')) throw new AuthError('VALIDATION_ERROR', 'capabilities 必须是布尔能力映射');
+    return { id, providerCode, accountRef: body?.accountRef ? String(body.accountRef) : null, environment, capabilities, webhookSecretRef: body?.webhookSecretRef ? String(body.webhookSecretRef) : null, status, effectiveAt: body?.effectiveAt == null ? null : Number(body.effectiveAt), expireAt: body?.expireAt == null ? null : Number(body.expireAt), createdBy, updatedBy: userId, createdAt };
   }
 }

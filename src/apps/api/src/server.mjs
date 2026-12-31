@@ -23,6 +23,8 @@ let authContextPromise;
 class MemoryGrantRepository {
   constructor() { this.grants = new Map(); this.seatLimits = new Map(); }
   async find(adminUserId, orgId) { return this.grants.get(`${adminUserId}:${orgId}`); }
+  async list(orgId) { return [...this.grants.values()].filter((grant) => grant.orgId === orgId).map((grant) => ({ ...grant })); }
+  async getById(grantId, orgId) { const grant = [...this.grants.values()].find((item) => item.id === grantId && item.orgId === orgId); return grant ? { ...grant } : undefined; }
   async save(grant) {
     const active = [...this.grants.values()].filter((item) => item.orgId === grant.orgId && ['待生效', '生效中'].includes(item.status));
     if (active.length >= (this.seatLimits.get(grant.orgId) ?? 1)) throw new Error('ADMIN_SEAT_LIMIT_REACHED');
@@ -325,6 +327,13 @@ async function handleRequest(request, response) {
     }
 
     const grantMatch = url.pathname.match(/^\/admin\/orgs\/([^/]+)\/grants$/);
+    if (request.method === 'GET' && grantMatch) {
+      const context = await getAuthContext();
+      const claims = bearerClaims(request, context);
+      if (context.adminSecurity.getAdminLevel(claims.userId) !== '主管理员') throw new AuthError('FORBIDDEN', '只有主管理员可以查看副管理员授权');
+      writeJson(response, 200, { code: 'OK', data: { items: await context.grants.list(grantMatch[1]) }, requestId });
+      return;
+    }
     if (request.method === 'POST' && grantMatch) {
       const context = await getAuthContext();
       const claims = bearerClaims(request, context);
@@ -441,6 +450,15 @@ async function handleRequest(request, response) {
     }
 
     const revokeMatch = url.pathname.match(/^\/admin\/orgs\/([^/]+)\/grants\/([^/]+)$/);
+    if (request.method === 'GET' && revokeMatch) {
+      const context = await getAuthContext();
+      const claims = bearerClaims(request, context);
+      if (context.adminSecurity.getAdminLevel(claims.userId) !== '主管理员') throw new AuthError('FORBIDDEN', '只有主管理员可以查看副管理员授权');
+      const grant = await context.grants.getById(revokeMatch[2], revokeMatch[1]);
+      if (!grant) throw new AuthError('NOT_FOUND', '副管理员授权不存在');
+      writeJson(response, 200, { code: 'OK', data: grant, requestId });
+      return;
+    }
     if (request.method === 'DELETE' && revokeMatch) {
       const context = await getAuthContext();
       const claims = bearerClaims(request, context);

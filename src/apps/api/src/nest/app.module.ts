@@ -8,6 +8,12 @@ import { RequirementsController } from './requirements.controller.js';
 import { RequirementHallController } from './requirement-hall.controller.js';
 import { MatchesController } from './matches.controller.js';
 import { TeachersController } from './teachers.controller.js';
+import { ApplicationsController } from './applications.controller.js';
+import { AdminApplicationsController } from './admin-applications.controller.js';
+import { AdminMatchesController } from './admin-matches.controller.js';
+import { AssignmentController } from './assignment.controller.js';
+import { EscrowController } from './escrow.controller.js';
+import { TrialSessionController } from './trial-session.controller.js';
 
-@Module({ controllers: [HealthController, AuthController, AdminController, ChildrenController, RequirementsController, RequirementHallController, MatchesController, TeachersController], providers: [ApiContextService] })
+@Module({ controllers: [HealthController, AuthController, AdminController, ChildrenController, RequirementsController, RequirementHallController, MatchesController, TeachersController, ApplicationsController, AdminApplicationsController, AdminMatchesController, AssignmentController, EscrowController, TrialSessionController], providers: [ApiContextService] })
 export class AppModule {}

@@ -1,0 +1,18 @@
+SET ANSI_NULLS ON; SET QUOTED_IDENTIFIER ON; SET ANSI_PADDING ON; SET ANSI_WARNINGS ON; SET CONCAT_NULL_YIELDS_NULL ON; SET ARITHABORT ON; SET NUMERIC_ROUNDABORT OFF; SET XACT_ABORT ON;
+BEGIN TRANSACTION;
+IF EXISTS (SELECT 1 FROM dbo.assignment) THROW 51150, N'0015_unicode_assignment_states requires an empty assignment table', 1;
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name='UX_assignment_active_requirement' AND object_id=OBJECT_ID(N'dbo.assignment')) DROP INDEX UX_assignment_active_requirement ON dbo.assignment;
+IF EXISTS (SELECT 1 FROM sys.default_constraints WHERE name='DF_assignment_status' AND parent_object_id=OBJECT_ID(N'dbo.assignment')) ALTER TABLE dbo.assignment DROP CONSTRAINT DF_assignment_status;
+IF EXISTS (SELECT 1 FROM sys.default_constraints WHERE name='DF_assignment_escrow_state' AND parent_object_id=OBJECT_ID(N'dbo.assignment')) ALTER TABLE dbo.assignment DROP CONSTRAINT DF_assignment_escrow_state;
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name='CK_assignment_status') ALTER TABLE dbo.assignment DROP CONSTRAINT CK_assignment_status;
+IF EXISTS (SELECT 1 FROM sys.check_constraints WHERE name='CK_assignment_escrow_state') ALTER TABLE dbo.assignment DROP CONSTRAINT CK_assignment_escrow_state;
+ALTER TABLE dbo.assignment ALTER COLUMN status nvarchar(16) NOT NULL;
+ALTER TABLE dbo.assignment ALTER COLUMN escrow_state nvarchar(16) NOT NULL;
+ALTER TABLE dbo.assignment ADD CONSTRAINT DF_assignment_status DEFAULT N'待家长确认' FOR status;
+ALTER TABLE dbo.assignment ADD CONSTRAINT DF_assignment_escrow_state DEFAULT N'未托管' FOR escrow_state;
+ALTER TABLE dbo.assignment ADD CONSTRAINT CK_assignment_status CHECK (status IN (N'待家长确认',N'待教员确认',N'待押金',N'待支付',N'对接中',N'已完成',N'已终止'));
+ALTER TABLE dbo.assignment ADD CONSTRAINT CK_assignment_escrow_state CHECK (escrow_state IN (N'未托管',N'托管中',N'已落袋',N'已退款',N'已罚没'));
+ALTER TABLE dbo.assignment ADD active_unique_key AS (CASE WHEN status IN (N'待家长确认',N'待教员确认',N'待押金',N'待支付',N'对接中') THEN CONVERT(nvarchar(36),N'ACTIVE') ELSE CONVERT(nvarchar(36),id) END) PERSISTED;
+CREATE UNIQUE INDEX UX_assignment_active_requirement ON dbo.assignment(requirement_id, active_unique_key);
+IF NOT EXISTS (SELECT 1 FROM dbo.schema_migrations WHERE migration_id='0015_unicode_assignment_states') INSERT INTO dbo.schema_migrations(migration_id,checksum) VALUES('0015_unicode_assignment_states','sqlserver-unicode-assignment-states-v1');
+COMMIT TRANSACTION;

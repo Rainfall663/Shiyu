@@ -4,6 +4,79 @@ rules:
     requiredFor: [POST, PATCH]
     maxLength: 160
     scope: account_and_operation
+    enforcedBy:
+      - applyTeacherRequirement
+      - withdrawTeacherApplication
+      - exitTeacherApplicationCandidate
+      - reviewTeacherApplication
+      - triggerMatchRun
+  teacherApplication:
+    endpoints:
+      - POST /teacher/requirements/{requirementId}/applications
+      - POST /teacher/applications/{applicationId}/withdraw
+      - POST /teacher/applications/{applicationId}/exit-candidate
+      - POST /admin/applications/{applicationId}/review
+    clientRequestIdLocation: body.clientRequestId
+    acceptedHeaderAliases: [X-Client-Request-Id]
+    required: true
+    maxLength: 160
+    scope: account_and_operation
+    fingerprint: 校验后的业务载荷（操作 + 路径资源 + quotedRate/message 或 decision/reason）
+    duplicateResult: return_original_result
+    sameKeyDifferentPayload:
+      httpStatus: 409
+      code: IDEMPOTENCY_HIT
+    concurrentSameKey: coalesce_in_flight_requests
+    storage: 当前为进程内内存存储，成功结果保留 24 小时；SQL Server 多实例共享幂等存储不在 S04-02 范围内
+    failedRequest: 不记录幂等结果，允许使用同一 clientRequestId 重试
+    evaluatedAfter: [authentication, authorization, requiresListedTeacher, request_validation]
+    replayRequiresCurrentAuthorization: true
+    validationFailure: 鉴权、上架断言或请求校验失败返回对应 4xx（不返回 IDEMPOTENCY_HIT），且不记录幂等结果
+  matchRun:
+    endpoints:
+      - POST /admin/matches/runs
+    clientRequestIdLocation: body.clientRequestId（缺省时回退 X-Client-Request-Id 请求头）
+    acceptedHeaderAliases: [X-Client-Request-Id]
+    required: one_of(body.clientRequestId, X-Client-Request-Id)
+    missing:
+      httpStatus: 400
+      code: VALIDATION_ERROR
+    maxLength: 160
+    scope: account_and_operation
+    fingerprint: 业务载荷（requirementId）
+    duplicateResult: return_original_result
+    sameKeyDifferentPayload:
+      httpStatus: 409
+      code: IDEMPOTENCY_HIT
+    concurrentSameKey: coalesce_in_flight_requests
+    sameRequirementCache: 同一需求同一 inputVersion 且 paramSnapshot.snapshotHash 相同，10 分钟内重复触发直接返回最新 MatchRun（数据库行锁 + 进程内 inflight 等待）
+    storage: 当前为进程内内存存储，成功结果保留 24 小时；SQL Server 多实例共享幂等存储不在 S04-03 范围内
+    failedRequest: 不记录幂等结果，允许使用同一 clientRequestId 重试
+    evaluatedAfter: [authentication, authorization, request_validation]
+    replayRequiresCurrentAuthorization: true
+  rankingTrigger:
+    endpoints:
+      - POST /admin/matches/runs/{runId}/ranking
+    clientRequestIdLocation: body.clientRequestId（缺省时回退 X-Client-Request-Id 请求头）
+    acceptedHeaderAliases: [X-Client-Request-Id]
+    required: one_of(body.clientRequestId, X-Client-Request-Id)
+    missing:
+      httpStatus: 400
+      code: VALIDATION_ERROR
+    maxLength: 160
+    scope: account_and_operation
+    fingerprint: 路径资源 runId（操作 trigger-llm-ranking + match_run id）
+    duplicateResult: return_original_result
+    sameKeyDifferentPayload:
+      httpStatus: 409
+      code: IDEMPOTENCY_HIT
+    concurrentSameKey: coalesce_in_flight_requests
+    sameSnapshotCache: 同一 inputSnapshotHash + candidateSnapshotHash + rankingVersion，24 小时内返回 current/archive 缓存，不重复调用 Provider
+    snapshotChanged: 候选快照变化时新结果只写入 archive，不覆盖旧 current 与原 L1-L3 match_candidate
+    storage: 当前为进程内内存幂等存储，成功结果保留 24 小时；SQL Server 多实例共享幂等存储不在 S04-04 范围内
+    failedRequest: 不记录幂等结果，允许使用同一 clientRequestId 重试
+    evaluatedAfter: [authentication, authorization, request_validation]
+    replayRequiresCurrentAuthorization: true
   fundOperationKey:
     requiredFor: [fund_collect, deposit_freeze, deposit_refund, compensation, provider_callback]
     uniqueStorage: fund_operation.operation_key

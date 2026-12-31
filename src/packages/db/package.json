@@ -8,13 +8,16 @@
     "build": "tsc -p tsconfig.json",
     "lint": "echo db lint pending",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "pnpm build && node scripts/test-user-repository.mjs --skip-if-no-config && node scripts/test-teacher-video-repository.mjs && node scripts/test-requirement-hall-repository.mjs",
+    "test": "pnpm build && node scripts/test-user-repository.mjs --skip-if-no-config && node scripts/test-teacher-video-repository.mjs && node scripts/test-requirement-hall-repository.mjs && node scripts/test-application-repository.mjs && node scripts/test-matching-repository.mjs && node scripts/test-ranking-repository.mjs",
     "test:integration": "pnpm build && node scripts/test-user-repository.mjs",
     "anonymize:accounts": "pnpm build && node scripts/anonymize-expired-accounts.mjs",
     "migrate": "echo SQL Server migration pending",
     "test:child-consent": "pnpm build && node scripts/test-child-consent-repository.mjs",
     "test:teacher-video": "pnpm build && node scripts/test-teacher-video-repository.mjs",
-    "test:requirement-hall": "pnpm build && node scripts/test-requirement-hall-repository.mjs"
+    "test:requirement-hall": "pnpm build && node scripts/test-requirement-hall-repository.mjs",
+    "test:application": "pnpm build && node scripts/test-application-repository.mjs",
+    "test:matching": "pnpm build && node scripts/test-matching-repository.mjs",
+    "test:ranking": "pnpm build && node scripts/test-ranking-repository.mjs"
   },
   "dependencies": {
     "@shiyu/auth": "workspace:*",

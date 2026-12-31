@@ -1,7 +1,11 @@
 {
   "name": "@shiyu/state-machine",
   "private": true,
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "lint": "echo state-machine lint pending",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "echo state-machine test pending"
